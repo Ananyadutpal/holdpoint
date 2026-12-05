@@ -5,9 +5,18 @@ from .models import Envelope
 
 
 def status_line(env: Envelope) -> str:
-    recs = [r for f in env.findings for r in f.receipts]
+    findings = list(env.findings)
+    if env.specialist == "chain":  # count the steps' findings, not just the hand-offs
+        from .run import load_envelope
+
+        for rid in env.upstream:
+            try:
+                findings += load_envelope(rid).findings
+            except FileNotFoundError:
+                pass
+    recs = [r for f in findings for r in f.receipts]
     ok = sum(r.verified for r in recs)
-    obj = [f for f in env.findings if f.skeptic in ("objects", "objection_unproven")]
+    obj = [f for f in findings if f.skeptic in ("objects", "objection_unproven")]
     upheld = sum(f.skeptic == "objects" for f in obj)
     return (f"Receipts {ok}/{len(recs)} verified. Skeptic objected to {len(obj)}, upheld {upheld}. "
             f"{len(env.open_holds())} hold point{'s' if len(env.open_holds()) != 1 else ''} open.")
