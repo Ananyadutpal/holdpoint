@@ -1,18 +1,18 @@
 # Deck outline (9 slides)
 
-Same palette and type as The Desk (night): page #121416, sheet #1B1E21, ink #E7E9EA, graphite #9AA1A8; orange #FF7A1A
-only for hold points, pink #FF5C93 only for skeptic objections, green #3FB77D only for verified. Barlow Condensed
-headings, Source Serif body, JetBrains Mono for numbers. Flat: no gradients, glows or stock photos. **Every number on a slide comes from docs/SCORECARD.md
+Same look as The Desk: background #1E1F22, text #DCDDDE, muted #8E9297, gridlines #33353A. One accent, orange
+#F28C28, and only for things that need a person. System UI font, two weights, monospace only for IDs and file names.
+Flat: no gradients, shadows or stock photos. **Every number on a slide comes from docs/SCORECARD.md
 or a run's envelope. If it wasn't measured, the slide says "not measured".**
 
 1. **HOLDPOINT.** Specialist agents for construction procurement that know when to stop.
    Every answer has a receipt. Every doubt has a hold point. Team names, Track 03.
 2. **The problem.** Bid leveling, submittal review and delivery tracking are read-heavy and error-prone; the
    expensive mistakes are in footnotes, second sheets and scanned T&Cs. A confident wrong answer is worse than none.
-3. **What we built.** Three specialists + chain (one table: input → output). Screenshot of a chain run on The Desk: decision strip, leveling ledger, Before you sign.
-4. **Receipts.** One finding, its quote highlighted on the source page, VERIFIED stamp. How verification works in
+3. **What we built.** Three specialists + chain (one table: input → output). Screenshot of a chain run on The Desk: the verdict, the ledger, Needs a person.
+4. **Receipts.** One finding, its quote highlighted on the source page, marked verified. How verification works in
    three lines: exact or fuzzy ≥ 92 with every number matching; Python, not the model.
-5. **Hold points.** One hold point row: ID, vendor, one-line question, its option buttons. List the reasons we stop (receipt failed,
+5. **Hold points.** One hold point row: number, one-line question, its options. List the reasons we stop (receipt failed,
    missing evidence, low confidence, skeptic objects, ambiguous scope, unknown entity, disagreement). Answering
    recomputes with no new model call.
 6. **The chain.** Leveler → Compliance on the chosen vendor → Delivery Risk with resubmittal cycle → Award Memo with

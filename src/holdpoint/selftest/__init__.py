@@ -209,7 +209,7 @@ def render_scorecard(results: list[dict]) -> str:
             f"{r.get('wall_seconds', 0)} | $0.00 | ${r.get('list_price_reference_usd', 0):.4f} |")
     lines += ["", f"*List-price reference: what these tokens would cost at {ref.get('model', 'the reference model')}'s list price "
                   f"(${ref.get('input_per_mtok', 0)}/MTok in, ${ref.get('output_per_mtok', 0)}/MTok out, checked {ref.get('checked', 'n/a')}). "
-                  "Informational only; nothing was paid. We ran on free tiers.", ""]
+                  "Informational only; nothing was paid. Everything ran on free tiers.", ""]
     for r in results:
         lines += [f"## {r['case']} on {r.get('provider') or 'env default'} ({', '.join(r.get('models') or []) or 'no model'})", ""]
         if r.get("control_failed"):

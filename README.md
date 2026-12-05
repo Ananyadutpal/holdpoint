@@ -246,7 +246,7 @@ src/holdpoint/          the package (no sample names, no expected answers)
   specialists/          leveler, compliance, delivery, chain
   llm/                  provider adapters, rate limiter, retries, failover, cache, journal
   verify.py entities.py confidence.py units.py   the trust layer
-  desk/                 The Desk (FastAPI + plain JS, fonts bundled)
+  desk/                 The Desk (FastAPI + plain JS, no build step)
   selftest/             mutation engine, trap detection, scorecard
   mcp_server.py         MCP server
 schemas/                JSON Schemas for every shared model

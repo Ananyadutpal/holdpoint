@@ -246,8 +246,8 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
             if (oh and orig["confidence"] < trust("hold_threshold")) or (need and not oh):
                 opts = [f"Use column '{a}'" for a in (orig.get("alternatives") or ([oh] if oh else []))] + ["None of these"]
                 h = holds.open(f"map:{which}:{fld}", "low_confidence" if oh else "missing_evidence",
-                               f"Which column in {doc.filename} is {fld.replace('_', ' ')}? We think '{oh}' ({orig['basis']}, {orig['confidence']:.2f})."
-                               if oh else f"We can't find a {fld.replace('_', ' ')} column in {doc.filename}. Headers: {', '.join(tbl.header)}.",
+                               f"Which column in {doc.filename} is {fld.replace('_', ' ')}? Best guess: '{oh}' ({orig['basis']}, {orig['confidence']:.2f})."
+                               if oh else f"No {fld.replace('_', ' ')} column found in {doc.filename}. Headers: {', '.join(tbl.header)}.",
                                options=opts if oh else [f"Use column '{x}'" for x in tbl.header] + ["None of these"],
                                blocking=[f.id] + (["delivery_risk"] if need else []), receipts=rec)
                 f.hold_point_id = h.id
@@ -356,7 +356,7 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
             f.confidence_parts = {"receipts": 1.0 if ok_rec else 0.0, "link": round(link_conf, 2), "computed": 1.0}
             if orig_act is not None and orig_conf < 0.8:
                 h = holds.open(f"link:{it['key']}", "low_confidence",
-                               f"Is {it['item']} needed for {orig_act['id']} ({orig_act['name']})? We matched it by name ({orig_conf:.2f}).",
+                               f"Is {it['item']} needed for {orig_act['id']} ({orig_act['name']})? Matched by name only ({orig_conf:.2f}).",
                                options=[f"Activity {orig_act['id']}: {orig_act['name']}"] + [f"Activity {a['id']}: {a['name']}" for a in acts if a is not orig_act][:4],
                                blocking=[fid], receipts=f.receipts)
                 f.hold_point_id = h.id

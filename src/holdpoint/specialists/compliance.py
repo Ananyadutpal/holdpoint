@@ -108,7 +108,7 @@ def extract(req: ComplianceRequest, run: Run, llm: LLMClient, holds: Holds, prel
             out, err = llm.json_call(task=f"reqs:{d.id}:b{bi}", system=SYSTEM, schema=ReqOut, user=_req_prompt(batch), max_tokens=12000)
             if out is None:
                 skipped.append(f"Requirement extraction failed on {d.filename} part {bi + 1}: {err}")
-                holds.open(f"reqread:{d.id}:{bi}", "missing_evidence", f"We couldn't read the requirements in {d.filename} (part {bi + 1}): {err}.",
+                holds.open(f"reqread:{d.id}:{bi}", "missing_evidence", f"The requirements in {d.filename} (part {bi + 1}) could not be read: {err}.",
                            options=["Re-run later"], blocking=["compliance"])
                 continue
             for r in out.requirements:
@@ -248,7 +248,7 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
                 orec = Receipt.model_validate(skv["receipt"])
                 f.receipts.append(orec)
                 h = holds.open(f"req:{rid}", "skeptic_objects",
-                               f"{r.get('clause') or rid}: we read the submittal as compliant, but the skeptic found “{orec.quote}”. Complies?",
+                               f"{r.get('clause') or rid}: the submittal reads as compliant, but the skeptic found “{orec.quote}”. Complies?",
                                options=OPTS, blocking=[f.id], receipts=f.receipts)
                 f.hold_point_id = h.id
         if status == "unclear" and not f.hold_point_id:

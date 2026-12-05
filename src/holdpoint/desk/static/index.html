@@ -2,54 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>HOLDPOINT</title>
+<title>Holdpoint</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/static/desk.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand">HOLDPOINT</div>
-  <div class="status" id="status">No run loaded.</div>
-  <label class="runpick"><span class="lbl">Run</span><select id="runsel" autocomplete="off"></select></label>
+<header class="bar">
+  <span class="name">Holdpoint</span>
+  <select id="runsel" autocomplete="off" aria-label="Run"></select>
+  <span class="msg" id="msg" role="status"></span>
+  <form id="chainform" hidden>
+    <input type="text" id="path" aria-label="Folder with chain.json" spellcheck="false">
+    <button class="link" type="submit">Start</button>
+    <button class="link muted" type="button" id="cancel">Cancel</button>
+  </form>
+  <button class="link" type="button" id="addfolder">Add folder</button>
+  <button class="link" type="button" id="runchain">Run chain</button>
+  <input type="file" id="folder" webkitdirectory multiple hidden>
 </header>
 
-<div class="frame" id="frame">
-  <aside class="tray" id="tray">
-    <h2>New run</h2>
-    <button class="drop" id="drop" type="button">Drop a bid folder here, or click to pick one.</button>
-    <input type="file" id="folder" webkitdirectory multiple hidden>
-    <input class="field" id="path" placeholder="or type a folder path" aria-label="Folder path">
-    <div class="btnrow"><button class="btn" id="go" type="button">Level bids</button><button class="btn primary" id="gochain" type="button">Run chain</button></div>
-    <div id="inputs"></div>
-    <div id="outputs"></div>
-    <div id="trapbox" hidden>
-      <button class="btn wide" id="trap" type="button">Plant a trap</button>
-      <p class="note">Inserts an exclusion into one bid's text, re-runs, and shows whether it was caught.</p>
-    </div>
-  </aside>
-
-  <main class="ledger" id="ledger">
-    <div class="empty">
-      <p>No run loaded.</p>
-      <p class="sub">Pick one from Run at the top right, or drop a bid folder on the left.</p>
+<div class="body" id="body">
+  <main>
+    <div class="col" id="col">
+      <p class="empty">No run selected. Pick one from the list, or use Add folder.</p>
     </div>
   </main>
-
-  <section class="source" id="source" aria-label="Source document" aria-hidden="true">
-    <div class="src-head"><span class="fname" id="srcname"></span><span class="src-pages" id="srcpages"></span><button class="btn" id="srcclose" type="button">Close</button></div>
-    <div class="src-find" id="srcfind"></div>
-    <div id="srcnote"></div>
-    <div class="src-wrap"><div class="src-body" id="srcbody"></div></div>
-  </section>
+  <aside class="pane" id="pane" hidden aria-label="Source">
+    <div class="pane-head">
+      <span class="fname mono" id="pfile"></span>
+      <span class="pages" id="ppages"></span>
+      <button class="link muted" type="button" id="pclose">Close</button>
+    </div>
+    <div class="pane-claim" id="pclaim"></div>
+    <div class="pane-recs" id="precs"></div>
+    <div class="pane-note" id="pnote"></div>
+    <div class="paper-wrap"><pre class="paper" id="ppaper"></pre></div>
+  </aside>
 </div>
 
-<footer class="foot">
-  <span class="metrics" id="metrics">No run loaded.</span>
-  <span class="tb" title="Drawn by the agents, checked by you">Sheet H-03 · Rev <span id="tbrev">A</span></span>
-</footer>
-
-<div class="toast" id="toast" role="status"></div>
+<footer class="status" id="status"></footer>
 <script src="/static/desk.js"></script>
 </body>
 </html>

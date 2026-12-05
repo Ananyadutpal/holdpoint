@@ -82,7 +82,7 @@ def prepare_docs(paths: list[str], run: Run, llm: LLMClient | None, holds: Holds
             msg = f"{d.filename} p.{pg.n} is a scan and was not transcribed ({reason})."
             skipped.append(msg)
             holds.open(f"scan:{d.id}:{pg.n}", "missing_evidence",
-                       f"{d.filename} page {pg.n} is a scan we could not read ({reason}). Anything on it is invisible to us. "
+                       f"{d.filename} page {pg.n} is a scan that could not be read ({reason}), so nothing on it was checked. "
                        f"Read it yourself, or supply a text version.",
                        options=["I've read it: nothing material", "Material terms on it: re-run with a text copy"],
                        blocking=[d.id])
@@ -205,7 +205,7 @@ def finalize_finding(f: Finding, self_rating: float, docs: dict[str, Document], 
         return f
     if f.receipts and not all(r.verified for r in f.receipts):
         h = holds.open(k + ":receipt", "receipt_failed",
-                       hold_question or f"We could not find the quoted text behind this in the source: “{f.claim}”. Check it.",
+                       hold_question or f"The quote behind this is not in the source: “{f.claim}”. Check it.",
                        options=options, blocking=[f.id], receipts=f.receipts)
         f.hold_point_id = f.hold_point_id or h.id
     elif not f.receipts and f.kind not in ("computed",):
@@ -218,15 +218,15 @@ def finalize_finding(f: Finding, self_rating: float, docs: dict[str, Document], 
                   and getattr(docs[r.doc_id].page(int(r.page_or_row)), "source_mode", "") == "vision")
         d = docs[vr.doc_id]
         h = holds.open(f"vision:{d.id}:{vr.page_or_row}", "low_confidence",
-                       f"{d.filename} p.{vr.page_or_row} is a scan read by vision (capped at 0.70). Accept what we read from it?",
+                       f"{d.filename} p.{vr.page_or_row} is a scan read by the vision model, so its readings are capped at 0.70. Accept them?",
                        options=["Accept as read", "Reject these readings"], blocking=[f.id], receipts=[vr])
         if f.id not in h.blocking:
             h.blocking.append(f.id)
         f.hold_point_id = h.id
     elif below_threshold(c):
-        why = "it rests on a vision transcription" if vision and parts.get("vision_cap") else "confidence is low"
+        why = "it comes from a scanned page" if vision and parts.get("vision_cap") else "the evidence is thin"
         h = holds.open(k + ":conf", "low_confidence",
-                       hold_question or f"We read this but {why} ({c:.2f}): “{f.claim}”. Confirm.",
+                       hold_question or f"Confidence is {c:.2f} because {why}: “{f.claim}”. Confirm.",
                        options=options, blocking=[f.id], receipts=f.receipts)
         f.hold_point_id = f.hold_point_id or h.id
     return f
@@ -239,7 +239,7 @@ def guard_findings(findings: list[Finding], guard: EntityGuard, holds: Holds) ->
             f.claim = res.text
             h = holds.open(f"entity:{f.id}", "entity_unknown",
                            f"An output named something that is not in any input document ({', '.join(res.unknown)}). "
-                           f"We removed it. Check the finding.", blocking=[f.id])
+                           f"It was removed. Check the finding.", blocking=[f.id])
             f.hold_point_id = f.hold_point_id or h.id
             f.confidence = min(f.confidence, 0.5)
 

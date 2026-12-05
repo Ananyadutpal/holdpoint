@@ -134,7 +134,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
                            f"Run `holdpoint resume {run.run_id}` to check {poss(vendor)} submittal.")
         if not named:
             h = chain_holds.open("chain:submittal-vendor", "disagreement",
-                                 f"None of the submittals we were given name {vendor}, the bidder we'd award to. Is this the right submittal?",
+                                 f"None of the submittals name {vendor}, the provisional award. Is this the right submittal?",
                                  options=["Yes, it is theirs", "No, get the right submittal (keep held)"], blocking=["F-step-compliance"])
             findings.append(Finding(id="F-disagree-submittal", specialist=SPECIALIST, kind="disagreement", subject=vendor,
                                     claim=f"Submittal(s) checked don't mention {vendor}.", status="disagreement",

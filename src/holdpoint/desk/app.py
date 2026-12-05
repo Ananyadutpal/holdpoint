@@ -23,6 +23,15 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 _threads: dict[str, dict] = {}
 
 
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    # Without this, a browser that opened an older Desk keeps running the old script after an update.
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")

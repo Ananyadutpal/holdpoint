@@ -277,7 +277,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
     scope = _merge_scope(raw_items, docs, req.critical_items)
     if not scope:
         holds.open("scope:empty", "missing_evidence",
-                   "We could not build a scope list from the documents, so nothing can be leveled. Is there a spec or RFP?",
+                   "No scope list could be built from the documents, so nothing can be leveled. Is there a spec or RFP?",
                    options=["Re-run with a spec/RFP file"], blocking=["leveling"])
 
     # 2. per-bid extraction
@@ -296,7 +296,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
                 if out is None:
                     skipped.append(f"Could not read {d.filename} part {k + 1}: {err}")
                     holds.open(f"read:{did}:{k}", "missing_evidence",
-                               f"We could not get a usable reading of {d.filename} (part {k + 1}). Error: {err}. "
+                               f"No usable reading of {d.filename} (part {k + 1}). Error: {err}. "
                                f"Bid {b['bid_id']} is incomplete until someone reads it.",
                                options=["Re-run later", "I'll read it myself"], blocking=[b["bid_id"]])
                     continue
@@ -490,11 +490,11 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         label = vend if vendor_ok else f"{bid} ({docs[b['doc_ids'][0]].filename if b['doc_ids'] else 'no file'})"
         b["label_display"] = label
         f = Finding(id=f"F-{bid}-vendor", specialist=SPECIALIST, kind="vendor", subject=bid,
-                    claim=f"{bid} is from {label}." if vendor_ok else f"{bid}: we could not confirm the bidder's name in its own documents.",
+                    claim=f"{bid} is from {label}." if vendor_ok else f"{bid}: the bidder's name could not be confirmed in its own documents.",
                     status="identified" if vendor_ok else "unconfirmed", values={"vendor": vend if vendor_ok else None}, receipts=vrec)
         if not vendor_ok:
             h = holds.open(f"vendor:{bid}", "entity_unknown",
-                           f"Who is {bid}? The name we read ({vend or 'none'}) does not appear in {', '.join(b['doc_ids'])}.",
+                           f"Who is {bid}? The name read from the bid ({vend or 'none'}) does not appear in {', '.join(b['doc_ids'])}.",
                            options=["Accept as read", "Reject this finding"], blocking=[f.id], receipts=vrec)
             f.hold_point_id = h.id
         findings.append(finalize_finding(f, 0.95, docs, holds))
@@ -536,7 +536,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                 orec = Receipt.model_validate(skv["receipt"])
                 f.receipts = f.receipts + [orec]
                 h = holds.open(f"scope:{bid}:{sid}", "skeptic_objects",
-                               f"Skeptic objects: we read {name} as including {sname[sid]}, but p.{orec.page_or_row} says "
+                               f"Skeptic objects: {name} reads as including {sname[sid]}, but p.{orec.page_or_row} says "
                                f"“{orec.quote}”. Which governs?",
                                options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                blocking=[fid], receipts=f.receipts)
@@ -549,7 +549,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                     f.receipts = [rec] if rec.verified else []
                     f.status = "ambiguous"
                     h = holds.open(f"scope:{bid}:{sid}", "ambiguous_scope",
-                                   f"We read {name} as silent on {sname[sid]}, but this line mentions it: “{hits[0][2][:160]}”. "
+                                   f"{name} looked silent on {sname[sid]}, but this line mentions it: “{hits[0][2][:160]}”. "
                                    f"Included, excluded, or unclear?",
                                    options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                    blocking=[fid], receipts=f.receipts)
@@ -557,7 +557,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                 elif sid in critical:
                     h = holds.open(f"scope:{bid}:{sid}", "missing_evidence",
                                    f"{name} says nothing about {sname[sid]}, which is critical. Silence isn't exclusion, "
-                                   f"but we won't assume it's in the price.",
+                                   f"but it shouldn't be assumed to be in the price either.",
                                    options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                    blocking=[fid, "recommendation"])
                     f.hold_point_id = h.id
@@ -567,7 +567,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                     rec = verify(Receipt(doc_id=ux["doc_id"], page_or_row=str(ux["page"]), quote=ux["text"][:300]), docs)
                     f.receipts = f.receipts + ([rec] if rec.verified else [])
                     h = holds.open(f"scope:{bid}:{sid}", "ambiguous_scope",
-                                   f"We read {name} as including {sname[sid]}, but this sentence reads like an exclusion: "
+                                   f"{name} reads as including {sname[sid]}, but this sentence looks like an exclusion: "
                                    f"“{ux['text'][:180]}”. Which governs?",
                                    options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                    blocking=[fid], receipts=f.receipts)
@@ -601,7 +601,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         if sk.get(f"{bid}:total"):
             ft.skeptic = sk[f"{bid}:total"]["state"]
         if stated is None:
-            h = holds.open(f"total:{bid}", "missing_evidence", f"We found no total on {poss(name)} bid. What is it?",
+            h = holds.open(f"total:{bid}", "missing_evidence", f"No total found on {poss(name)} bid. What is it?",
                            options=["Use sum of lines", "Ask vendor (keep held)"], blocking=[ft.id, "recommendation"])
             ft.hold_point_id = h.id
         findings.append(finalize_finding(ft, 0.9, docs, holds, agreement=b.get("total_agree")))
@@ -634,7 +634,8 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
             flag = _check_condition(c, state.get("requirements", []), b.get("bid_date"), as_of)
             if flag:
                 fc.values["flag"] = flag
-                fc.claim += f" {flag}"
+                fc.claim = fc.claim.rstrip()
+                fc.claim += ("" if fc.claim.endswith((".", "?", "!")) else ".") + f" {flag}"
             agree = None
             if c.get("value") is not None and fc.receipts and fc.receipts[0].verified:
                 agree = str(int(c["value"])) in key(fc.receipts[0].quote) if float(c["value"]).is_integer() else None
