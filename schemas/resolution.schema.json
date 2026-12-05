@@ -1,0 +1,40 @@
+{
+ "properties": {
+  "run_id": {
+   "title": "Run Id",
+   "type": "string"
+  },
+  "hold_point_id": {
+   "title": "Hold Point Id",
+   "type": "string"
+  },
+  "choice": {
+   "title": "Choice",
+   "type": "string"
+  },
+  "resolved_by": {
+   "default": "human",
+   "title": "Resolved By",
+   "type": "string"
+  },
+  "note": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Note"
+  }
+ },
+ "required": [
+  "run_id",
+  "hold_point_id",
+  "choice"
+ ],
+ "title": "Resolution",
+ "type": "object"
+}

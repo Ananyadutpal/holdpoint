@@ -1,0 +1,493 @@
+{
+ "$defs": {
+  "Finding": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "specialist": {
+     "title": "Specialist",
+     "type": "string"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "subject": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Subject"
+    },
+    "claim": {
+     "title": "Claim",
+     "type": "string"
+    },
+    "status": {
+     "title": "Status",
+     "type": "string"
+    },
+    "values": {
+     "additionalProperties": true,
+     "default": {},
+     "title": "Values",
+     "type": "object"
+    },
+    "receipts": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Receipt"
+     },
+     "title": "Receipts",
+     "type": "array"
+    },
+    "confidence": {
+     "default": 0.0,
+     "title": "Confidence",
+     "type": "number"
+    },
+    "confidence_parts": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "default": {},
+     "title": "Confidence Parts",
+     "type": "object"
+    },
+    "hold_point_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hold Point Id"
+    },
+    "skeptic": {
+     "default": "not_run",
+     "enum": [
+      "not_run",
+      "agrees",
+      "objects",
+      "objection_unproven"
+     ],
+     "title": "Skeptic",
+     "type": "string"
+    },
+    "source_mode": {
+     "default": "text",
+     "enum": [
+      "text",
+      "vision",
+      "needs_transcription"
+     ],
+     "title": "Source Mode",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "specialist",
+    "kind",
+    "claim",
+    "status"
+   ],
+   "title": "Finding",
+   "type": "object"
+  },
+  "HoldPoint": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "specialist": {
+     "title": "Specialist",
+     "type": "string"
+    },
+    "reason_code": {
+     "enum": [
+      "low_confidence",
+      "receipt_failed",
+      "skeptic_objects",
+      "missing_evidence",
+      "ambiguous_scope",
+      "entity_unknown",
+      "budget_exhausted",
+      "provider_failed"
+     ],
+     "title": "Reason Code",
+     "type": "string"
+    },
+    "question_for_human": {
+     "title": "Question For Human",
+     "type": "string"
+    },
+    "options": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Options",
+     "type": "array"
+    },
+    "blocking": {
+     "description": "Finding ids or outputs this hold blocks",
+     "items": {
+      "type": "string"
+     },
+     "title": "Blocking",
+     "type": "array"
+    },
+    "receipts": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Receipt"
+     },
+     "title": "Receipts",
+     "type": "array"
+    },
+    "status": {
+     "default": "open",
+     "enum": [
+      "open",
+      "resolved"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "resolved_by": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Resolved By"
+    },
+    "resolution": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Resolution"
+    },
+    "resolved_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Resolved At"
+    }
+   },
+   "required": [
+    "id",
+    "specialist",
+    "reason_code",
+    "question_for_human"
+   ],
+   "title": "HoldPoint",
+   "type": "object"
+  },
+  "InputRef": {
+   "properties": {
+    "doc_id": {
+     "title": "Doc Id",
+     "type": "string"
+    },
+    "filename": {
+     "title": "Filename",
+     "type": "string"
+    },
+    "sha256": {
+     "title": "Sha256",
+     "type": "string"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "pages": {
+     "title": "Pages",
+     "type": "integer"
+    },
+    "role": {
+     "default": "unknown",
+     "title": "Role",
+     "type": "string"
+    },
+    "vision_pages": {
+     "default": [],
+     "items": {
+      "type": "integer"
+     },
+     "title": "Vision Pages",
+     "type": "array"
+    },
+    "untranscribed_pages": {
+     "default": [],
+     "items": {
+      "type": "integer"
+     },
+     "title": "Untranscribed Pages",
+     "type": "array"
+    }
+   },
+   "required": [
+    "doc_id",
+    "filename",
+    "sha256",
+    "kind",
+    "pages"
+   ],
+   "title": "InputRef",
+   "type": "object"
+  },
+  "Metrics": {
+   "properties": {
+    "seconds": {
+     "default": 0.0,
+     "title": "Seconds",
+     "type": "number"
+    },
+    "calls": {
+     "default": 0,
+     "title": "Calls",
+     "type": "integer"
+    },
+    "cache_hits": {
+     "default": 0,
+     "title": "Cache Hits",
+     "type": "integer"
+    },
+    "retries": {
+     "default": 0,
+     "title": "Retries",
+     "type": "integer"
+    },
+    "failovers": {
+     "default": 0,
+     "title": "Failovers",
+     "type": "integer"
+    },
+    "tokens_in": {
+     "default": 0,
+     "title": "Tokens In",
+     "type": "integer"
+    },
+    "tokens_out": {
+     "default": 0,
+     "title": "Tokens Out",
+     "type": "integer"
+    },
+    "cost_usd": {
+     "default": 0.0,
+     "title": "Cost Usd",
+     "type": "number"
+    },
+    "list_price_reference_usd": {
+     "default": 0.0,
+     "title": "List Price Reference Usd",
+     "type": "number"
+    },
+    "list_price_reference_note": {
+     "default": "",
+     "title": "List Price Reference Note",
+     "type": "string"
+    },
+    "models": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Models",
+     "type": "array"
+    },
+    "rate_limit_waits_s": {
+     "default": 0.0,
+     "title": "Rate Limit Waits S",
+     "type": "number"
+    }
+   },
+   "title": "Metrics",
+   "type": "object"
+  },
+  "Receipt": {
+   "properties": {
+    "doc_id": {
+     "title": "Doc Id",
+     "type": "string"
+    },
+    "page_or_row": {
+     "description": "Page number as text (\"3\") or spreadsheet row (\"Pricing!R12\")",
+     "title": "Page Or Row",
+     "type": "string"
+    },
+    "quote": {
+     "description": "Verbatim quote, 40 words or fewer",
+     "title": "Quote",
+     "type": "string"
+    },
+    "verified": {
+     "default": false,
+     "title": "Verified",
+     "type": "boolean"
+    },
+    "match_score": {
+     "default": 0.0,
+     "title": "Match Score",
+     "type": "number"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    }
+   },
+   "required": [
+    "doc_id",
+    "page_or_row",
+    "quote"
+   ],
+   "title": "Receipt",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "schema_version": {
+   "default": "holdpoint.v1",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "run_id": {
+   "title": "Run Id",
+   "type": "string"
+  },
+  "specialist": {
+   "title": "Specialist",
+   "type": "string"
+  },
+  "created_at": {
+   "title": "Created At",
+   "type": "string"
+  },
+  "status": {
+   "default": "complete",
+   "enum": [
+    "complete",
+    "partial",
+    "failed"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "inputs": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/InputRef"
+   },
+   "title": "Inputs",
+   "type": "array"
+  },
+  "findings": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Finding"
+   },
+   "title": "Findings",
+   "type": "array"
+  },
+  "hold_points": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/HoldPoint"
+   },
+   "title": "Hold Points",
+   "type": "array"
+  },
+  "skipped": {
+   "description": "Anything not read, and why",
+   "items": {
+    "type": "string"
+   },
+   "title": "Skipped",
+   "type": "array"
+  },
+  "result": {
+   "additionalProperties": true,
+   "description": "Specialist-specific structured result",
+   "title": "Result",
+   "type": "object"
+  },
+  "outputs": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "description": "Generated files (relative paths)",
+   "title": "Outputs",
+   "type": "object"
+  },
+  "upstream": {
+   "description": "run_ids this run consumed",
+   "items": {
+    "type": "string"
+   },
+   "title": "Upstream",
+   "type": "array"
+  },
+  "metrics": {
+   "$ref": "#/$defs/Metrics",
+   "default": {
+    "seconds": 0.0,
+    "calls": 0,
+    "cache_hits": 0,
+    "retries": 0,
+    "failovers": 0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0,
+    "list_price_reference_usd": 0.0,
+    "list_price_reference_note": "",
+    "models": [],
+    "rate_limit_waits_s": 0.0
+   }
+  }
+ },
+ "required": [
+  "run_id",
+  "specialist",
+  "created_at"
+ ],
+ "title": "Envelope",
+ "type": "object"
+}

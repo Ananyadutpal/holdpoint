@@ -1,0 +1,156 @@
+{
+ "$defs": {
+  "Receipt": {
+   "properties": {
+    "doc_id": {
+     "title": "Doc Id",
+     "type": "string"
+    },
+    "page_or_row": {
+     "description": "Page number as text (\"3\") or spreadsheet row (\"Pricing!R12\")",
+     "title": "Page Or Row",
+     "type": "string"
+    },
+    "quote": {
+     "description": "Verbatim quote, 40 words or fewer",
+     "title": "Quote",
+     "type": "string"
+    },
+    "verified": {
+     "default": false,
+     "title": "Verified",
+     "type": "boolean"
+    },
+    "match_score": {
+     "default": 0.0,
+     "title": "Match Score",
+     "type": "number"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    }
+   },
+   "required": [
+    "doc_id",
+    "page_or_row",
+    "quote"
+   ],
+   "title": "Receipt",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "specialist": {
+   "title": "Specialist",
+   "type": "string"
+  },
+  "reason_code": {
+   "enum": [
+    "low_confidence",
+    "receipt_failed",
+    "skeptic_objects",
+    "missing_evidence",
+    "ambiguous_scope",
+    "entity_unknown",
+    "budget_exhausted",
+    "provider_failed"
+   ],
+   "title": "Reason Code",
+   "type": "string"
+  },
+  "question_for_human": {
+   "title": "Question For Human",
+   "type": "string"
+  },
+  "options": {
+   "default": [],
+   "items": {
+    "type": "string"
+   },
+   "title": "Options",
+   "type": "array"
+  },
+  "blocking": {
+   "description": "Finding ids or outputs this hold blocks",
+   "items": {
+    "type": "string"
+   },
+   "title": "Blocking",
+   "type": "array"
+  },
+  "receipts": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Receipt"
+   },
+   "title": "Receipts",
+   "type": "array"
+  },
+  "status": {
+   "default": "open",
+   "enum": [
+    "open",
+    "resolved"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "resolved_by": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Resolved By"
+  },
+  "resolution": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Resolution"
+  },
+  "resolved_at": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Resolved At"
+  }
+ },
+ "required": [
+  "id",
+  "specialist",
+  "reason_code",
+  "question_for_human"
+ ],
+ "title": "HoldPoint",
+ "type": "object"
+}

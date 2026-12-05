@@ -1,0 +1,169 @@
+{
+ "$defs": {
+  "BidSpec": {
+   "properties": {
+    "files": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Files",
+     "type": "array"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label"
+    }
+   },
+   "required": [
+    "files"
+   ],
+   "title": "BidSpec",
+   "type": "object"
+  },
+  "LevelerRequest": {
+   "properties": {
+    "project": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Project"
+    },
+    "package": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Package"
+    },
+    "spec_or_rfp_docs": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Spec Or Rfp Docs",
+     "type": "array"
+    },
+    "bids": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/BidSpec"
+     },
+     "title": "Bids",
+     "type": "array"
+    },
+    "currency": {
+     "default": "USD",
+     "title": "Currency",
+     "type": "string"
+    },
+    "as_of_date": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "As Of Date"
+    },
+    "need_by_date": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Need By Date"
+    },
+    "critical_items": {
+     "description": "Extra scope names to treat as critical",
+     "items": {
+      "type": "string"
+     },
+     "title": "Critical Items",
+     "type": "array"
+    }
+   },
+   "title": "LevelerRequest",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "leveler": {
+   "$ref": "#/$defs/LevelerRequest"
+  },
+  "submittal_docs": {
+   "default": [],
+   "items": {
+    "type": "string"
+   },
+   "title": "Submittal Docs",
+   "type": "array"
+  },
+  "schedule_file": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Schedule File"
+  },
+  "po_file": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Po File"
+  },
+  "as_of_date": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "As Of Date"
+  }
+ },
+ "required": [
+  "leveler"
+ ],
+ "title": "ChainRequest",
+ "type": "object"
+}

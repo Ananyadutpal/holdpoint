@@ -1,0 +1,48 @@
+{
+ "properties": {
+  "spec_docs": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Spec Docs",
+   "type": "array"
+  },
+  "submittal_docs": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Submittal Docs",
+   "type": "array"
+  },
+  "vendor": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Vendor"
+  },
+  "upstream_run_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Upstream Run Id"
+  }
+ },
+ "required": [
+  "spec_docs",
+  "submittal_docs"
+ ],
+ "title": "ComplianceRequest",
+ "type": "object"
+}

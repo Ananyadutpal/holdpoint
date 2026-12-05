@@ -1,0 +1,99 @@
+{
+ "$defs": {
+  "Assumption": {
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "low": {
+     "title": "Low",
+     "type": "number"
+    },
+    "high": {
+     "title": "High",
+     "type": "number"
+    },
+    "unit": {
+     "default": "days",
+     "title": "Unit",
+     "type": "string"
+    },
+    "note": {
+     "default": "assumption, not data",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "low",
+    "high"
+   ],
+   "title": "Assumption",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "schedule_file": {
+   "title": "Schedule File",
+   "type": "string"
+  },
+  "po_file": {
+   "title": "Po File",
+   "type": "string"
+  },
+  "as_of_date": {
+   "title": "As Of Date",
+   "type": "string"
+  },
+  "transit_days": {
+   "$ref": "#/$defs/Assumption",
+   "default": {
+    "name": "transit_days",
+    "low": 3.0,
+    "high": 10.0,
+    "unit": "days",
+    "note": "assumption, not data"
+   }
+  },
+  "resubmittal_cycle_days": {
+   "$ref": "#/$defs/Assumption",
+   "default": {
+    "name": "resubmittal_cycle_days",
+    "low": 14.0,
+    "high": 28.0,
+    "unit": "days",
+    "note": "assumption, not data"
+   }
+  },
+  "extra_commitments": {
+   "description": "Proposed commitments from upstream specialists (e.g. leveler award)",
+   "items": {
+    "additionalProperties": true,
+    "type": "object"
+   },
+   "title": "Extra Commitments",
+   "type": "array"
+  },
+  "upstream_run_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Upstream Run Id"
+  }
+ },
+ "required": [
+  "schedule_file",
+  "po_file",
+  "as_of_date"
+ ],
+ "title": "DeliveryRequest",
+ "type": "object"
+}
