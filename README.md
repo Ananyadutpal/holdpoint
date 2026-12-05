@@ -30,7 +30,7 @@ cp .env.example .env        # then paste your key into GEMINI_API_KEY (or set up
 uv run holdpoint desk       # opens The Desk at http://127.0.0.1:8765
 ```
 
-Then type `samples/project_alpha` into the path box and press **Level**, or **Run chain on folder**.
+Then type `samples/project_alpha` into the path box and press **Run chain** (or **Level bids** for the bids only).
 
 Command line, same thing:
 
