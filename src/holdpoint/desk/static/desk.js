@@ -58,6 +58,9 @@ async function loadRun(id, quiet) {
   history.replaceState(null, "", "#" + id);
   closeSource();
   render();
+  const sel = $("#runsel");
+  sel.value = id;
+  sel.title = id;
   if (!quiet) refreshRuns(id);
 }
 
