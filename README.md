@@ -130,8 +130,10 @@ Bring your own key. Nothing in `src/` names a model; the provider and models com
 Rate limits are enforced client-side with a per-provider token bucket (`config/holdpoint.toml`: Gemini 8 requests
 and 200k tokens per minute, concurrency 1). Those are our conservative settings; check your provider's current free-tier limits and adjust.
 
-What we configured: Gemini free tier, `gemini-3.6-flash` (main) and `gemini-3.5-flash-lite` (fast).
-**Which models actually produced the numbers below is recorded per run in the scorecard.**
+**What we ran (2026-12-06):** Gemini free tier, `gemini-3.6-flash` as main (reads the spec, bids and submittal,
+transcribes the scanned page) and `gemini-3.5-flash-lite` as fast (skeptic, header mapping, suggested actions).
+Every number below comes from those two models. **Rate limits hit: none.** Across every live run below we logged
+0 retries, 0 failovers and 0 seconds waiting on our own limiter.
 
 We have **not** run HOLDPOINT on Ollama, so we don't claim it works offline. The adapter is there; it is unmeasured.
 
@@ -141,11 +143,21 @@ Cost is **$0.00 paid**: free tiers only. Each run also records a *list-price ref
 cost at claude-haiku-5-5's list price ($0.10 / $0.50 per million tokens in / out, checked 2026-12-06). That figure
 is informational. Nobody paid it.
 
-| What | Provider / models | Calls (+cached) | Tokens in / out | Seconds | List-price reference |
+All on `samples/project_alpha` (spec, 4 bids, 1 submittal, schedule, PO log), Gemini free tier, concurrency 1.
+
+| Run | Calls (+cached) | Tokens in / out | Seconds | List-price reference | Open holds |
 |---|---|---|---|---|---|
-| Delivery Risk on the sample, no model (matcher only) | none | 0 | 0 / 0 | 0.1 | $0 |
-| Chain on the sample, no key configured (fails honestly, everything held) | none | 0 | 0 / 0 | 2.4 | $0 |
-| Bid Leveler, Compliance, Chain with a model | not measured | not measured | not measured | not measured | not measured |
+| Bid Leveler, cold cache (first live run) | 10 (+0) | 17,951 / 42,643 | 204 | $0.0231 | 11, before we grouped vision holds by page |
+| **Chain**: Leveler → Compliance → Delivery → Award Memo | 14 (+3) | 22,318 / 52,695 | 242 | $0.0286 | 5 |
+| · Bid Leveler step (bids re-read after a prompt fix) | 7 (+3) | 13,859 / 31,653 | 152 | $0.0172 | 3 |
+| · Compliance step (25 requirements) | 5 (+0) | 6,791 / 20,307 | 88 | $0.0108 | 2 |
+| · Delivery Risk step (5 items) | 2 (+0) | 1,668 / 735 | 3 | $0.0005 | 0 |
+| Selftest: 3 controls + 5 traps | 11 (+40) | 18,225 / 34,273 | 211 | $0.0190 | 17 across 8 runs |
+| Delivery Risk with no model at all (matcher only) | 0 | 0 / 0 | 0.1 | $0 | 2 |
+
+Output tokens are 1.9–2.4× input because our count includes Gemini's thinking tokens. The selftest's 40 cached calls
+are prompts already made earlier in the session (mostly the chain's reads of the same clean files), replayed from the
+dev cache; the new calls are mostly the re-reads of mutated documents.
 
 Per-run numbers are in each envelope's `metrics` and in [docs/SCORECARD.md](docs/SCORECARD.md).
 
@@ -162,21 +174,39 @@ traps in the ingested text and re-runs:
 - a stated total that no longer matches its lines
 
 A trap counts as caught only if a finding or hold point cites the mutated text **with a verified receipt**. A false
-alarm is the clean run already flagging the trap's signature. The table reports recall, false alarms, known issues
-found, % receipts verified, hold rate, calls, tokens, seconds and cost, per provider and model.
-See [docs/SCORECARD.md](docs/SCORECARD.md); rows that didn't run say *not measured*.
+alarm is the clean run already flagging the trap's signature.
+
+**Measured on 2026-12-06, Gemini free tier (`gemini-3.6-flash` + `gemini-3.5-flash-lite`), one seed:**
+
+| Trap recall | False alarms on clean run | Known issues found | Receipts verified | Open holds / findings |
+|---|---|---|---|---|
+| 5/5 | 0/5 | 11/11 (2 of them held for a human) | 731/731 | 17 / 515 |
+
+The two held known issues are the right kind of hold: Corvane's total that doesn't match its lines (which number
+governs is the buyer's call) and the Pemberly-Vost start-up exclusion, read from a scanned page by vision and capped
+at 0.70 until someone looks. One known issue first scored as missed because our matching rule looked for the word
+"valid" and the bid says "firm for 45 days"; the finding was there with a verified receipt. We fixed the rule and
+rescored the same runs without new model calls (DECISIONS.md #16). Five traps on one synthetic package is a small
+sample: read 5/5 as "works on what we planted", not as a recall rate on real bids.
+Full detail: [docs/SCORECARD.md](docs/SCORECARD.md).
 
 ## What the free tier cost us in accuracy
 
-Not measured yet as a number: we have no paid-model baseline to compare against, and we won't invent one. What we
-can say from how it's built:
+We have no paid-model baseline to compare against, so there's no accuracy gap we can put a number on, and we won't
+invent one. What we did see, and what follows from how it's built:
+
+- **The free main model mislabelled priced options.** On the first live run it read "Option A: factory witness
+  testing, add $4,200 (not included in total)" as *included*, and did the same with an SPD option. The small skeptic
+  caught both with verified quotes, and a one-line prompt fix stopped it. We can't say whether a larger model would
+  have made the mistake.
 
 - **Fewer second opinions.** The confidence formula wants two independent readings of each number. A second model
   call per number would double our quota use, so the second reading is a regex over the verified quote. That catches
   a model misquoting its own source; it does not catch a model that quoted the wrong line.
 - **A small skeptic.** The skeptic runs on the fast model to save quota. A weaker skeptic objects less, so more
   weight rests on the receipt check.
-- **One call at a time.** Concurrency 1 to stay under free rate limits makes a four-bid package take minutes, not seconds.
+- **One call at a time.** Concurrency 1 to stay under free rate limits: the leveler took 152–204 s on four bids and
+  the full chain 242 s. We never hit a limit at that setting, so there's headroom we haven't measured.
 - **Scanned pages depend on the model.** If the configured model has no image input, scanned pages are held rather
   than read.
 
@@ -191,6 +221,9 @@ can say from how it's built:
 - **Lead time is counted from the as-of date** in the chain (i.e. award today). That's labelled an assumption, but it is one.
 - **Compliance checks only the requirements it extracted.** If the model misses a requirement in the spec, nothing
   flags the miss. The skeptic checks claims; it does not look for absent requirements.
+- **Compliance is literal about scope-of-supply lines.** On the sample, a product datasheet that doesn't restate the
+  main breaker frame or the section count comes back *missing*, and a meter listed without saying "at the main
+  section" comes back *unclear*. A reviewer might wave those through; we'd rather ask.
 - **The entity guard is regex.** It can hold a model number that is in the document but formatted differently
   (spaces, dashes).
 - **The delivery trap is lenient.** It counts a catch when the recomputed item uses the new date with a verified row

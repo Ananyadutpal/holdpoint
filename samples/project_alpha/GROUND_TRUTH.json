@@ -75,33 +75,33 @@
       "id": "GT06",
       "specialist": "bid_leveler",
       "kind": "condition",
+      "status": [
+        "validity"
+      ],
       "flagged": true,
       "doc": "brindlemoor_proposal.pdf",
-      "claim_any": [
-        "valid"
-      ],
       "what": "Brindlemoor: validity 45 days (T&C 11.4), spec asks for 60."
     },
     {
       "id": "GT07",
       "specialist": "bid_leveler",
       "kind": "condition",
+      "status": [
+        "validity"
+      ],
       "flagged": true,
       "doc": "corvane_bid_form.xlsx",
-      "claim_any": [
-        "valid"
-      ],
       "what": "Corvane: valid 30 days, on the Clarifications sheet."
     },
     {
       "id": "GT08",
       "specialist": "bid_leveler",
       "kind": "condition",
+      "status": [
+        "warranty"
+      ],
       "flagged": true,
       "doc": "brindlemoor_proposal.pdf",
-      "claim_any": [
-        "warrant"
-      ],
       "what": "Brindlemoor: warranty 18 months, spec asks for 24."
     },
     {

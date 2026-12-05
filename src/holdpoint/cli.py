@@ -127,9 +127,15 @@ def selftest(cases: Optional[str] = typer.Option(None, help="Case folder(s), com
                                                            "./samples that has a chain.json or manifest.json"),
              provider: Optional[str] = typer.Option(None, help="Provider(s), comma-separated; default env"),
              seeds: int = typer.Option(1, help="Mutation seeds per trap"),
-             out: str = typer.Option("docs/SCORECARD.md")):
+             out: str = typer.Option("docs/SCORECARD.md"),
+             rescore: bool = typer.Option(False, "--rescore", help="Re-match ground truth against the last run's envelopes; no model calls")):
     """We attack ourselves: plant known traps, run the specialists, score recall and false alarms."""
     from .selftest import run_selftest
+    from .selftest import rescore as do_rescore
+
+    if rescore:
+        typer.echo(do_rescore(out))
+        return
 
     if cases:
         found = [c.strip() for c in cases.split(",")]

@@ -4,6 +4,57 @@
   "provider": null,
   "traps": [
    {
+    "kind": "exclusion",
+    "caught": true,
+    "why": "F-B2-S10 cites the inserted exclusion",
+    "refs": [
+     "F-B2-S10",
+     "F-B2-cond3"
+    ],
+    "description": "Inserted \u201cClarification: our price does not include field start-up, testing, and commissioning.\u201d into corvane_bid_form.xlsx Clarifications!R9999.",
+    "run_id": "bid-20261206-012351-6edd",
+    "false_alarm_on_control": false,
+    "run_status": "complete"
+   },
+   {
+    "kind": "validity",
+    "caught": true,
+    "why": "F-B2-cond1 reports validity 15 days",
+    "refs": [
+     "F-B2-cond1"
+    ],
+    "description": "Changed validity 30 -> 15 days in corvane_bid_form.xlsx.",
+    "run_id": "bid-20261206-012419-ecce",
+    "false_alarm_on_control": false,
+    "run_status": "complete"
+   },
+   {
+    "kind": "broken_total",
+    "caught": true,
+    "why": "F-B1-arith flags the total",
+    "refs": [
+     "F-B1-total",
+     "F-B1-arith",
+     "HP-0737"
+    ],
+    "description": "Changed the stated total $509,500 -> $521,500 in brindlemoor_proposal.pdf p.2.",
+    "run_id": "bid-20261206-012526-cea2",
+    "false_alarm_on_control": false,
+    "run_status": "complete"
+   },
+   {
+    "kind": "rated_value",
+    "caught": true,
+    "why": "F-R09 flags 42 kA",
+    "refs": [
+     "F-R09"
+    ],
+    "description": "Changed a rating 65 kA -> 42 kA in corvane_cps_sg4k_submittal.pdf p.1.",
+    "run_id": "com-20261206-012559-9530",
+    "false_alarm_on_control": false,
+    "run_status": "complete"
+   },
+   {
     "kind": "delivery_date",
     "caught": true,
     "why": "F-risk-PO-24040 uses the new date 2027-08-05",
@@ -11,61 +62,81 @@
      "F-risk-PO-24040"
     ],
     "description": "Pushed PO-24040's promised date 2027-07-01 -> 2027-08-05 in po_log.csv.",
-    "run_id": "del-20261206-010944-f8a1",
+    "run_id": "del-20261206-012714-37c7",
     "false_alarm_on_control": false,
-    "run_status": "partial"
+    "run_status": "complete"
    }
   ],
   "ground_truth": [
    {
     "id": "GT01",
     "what": "Corvane: line items add to $486,750 but the Total Bid cell says 468,750.",
-    "result": "not run"
+    "result": "held for a human",
+    "finding": "F-B2-arith",
+    "receipt_verified": true
    },
    {
     "id": "GT02",
     "what": "Brindlemoor: off-loading and rigging by others.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-B1-S09",
+    "receipt_verified": true
    },
    {
     "id": "GT03",
     "what": "Halvex: footnote 1 excludes the arc-flash study and labels.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-B3-S11",
+    "receipt_verified": true
    },
    {
     "id": "GT04",
     "what": "Pemberly-Vost: the scanned T&C page says start-up is not included (T&M).",
-    "result": "not run"
+    "result": "held for a human",
+    "finding": "F-B4-S10",
+    "receipt_verified": true
    },
    {
     "id": "GT05",
     "what": "Corvane: arc-flash study not mentioned anywhere.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-B2-S11",
+    "receipt_verified": false
    },
    {
     "id": "GT06",
     "what": "Brindlemoor: validity 45 days (T&C 11.4), spec asks for 60.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-B1-cond7",
+    "receipt_verified": true
    },
    {
     "id": "GT07",
     "what": "Corvane: valid 30 days, on the Clarifications sheet.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-B2-cond1",
+    "receipt_verified": true
    },
    {
     "id": "GT08",
     "what": "Brindlemoor: warranty 18 months, spec asks for 24.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-B1-cond6",
+    "receipt_verified": true
    },
    {
     "id": "GT09",
     "what": "Corvane submittal: SPD rated 160 kA, spec requires 200 kA.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-R23",
+    "receipt_verified": true
    },
    {
     "id": "GT10",
     "what": "Corvane submittal: no infrared viewing windows.",
-    "result": "not run"
+    "result": "found",
+    "finding": "F-R20",
+    "receipt_verified": true
    },
    {
     "id": "GT11",
@@ -76,34 +147,43 @@
    }
   ],
   "runs": [
-   "bid-20261206-010941-2a32",
-   "com-20261206-010943-b38f",
-   "del-20261206-010943-aeb9",
-   "del-20261206-010944-f8a1"
+   "bid-20261206-012345-f130",
+   "com-20261206-012349-a693",
+   "del-20261206-012350-7de2",
+   "bid-20261206-012351-6edd",
+   "bid-20261206-012419-ecce",
+   "bid-20261206-012526-cea2",
+   "com-20261206-012559-9530",
+   "del-20261206-012714-37c7"
   ],
-  "control_failed": [
-   "bid_leveler: No LLM provider configured: gemini: GEMINI_API_KEY is not set",
-   "compliance: No LLM provider configured: gemini: GEMINI_API_KEY is not set"
-  ],
-  "receipts_verified": 42,
-  "receipts_total": 42,
-  "findings": 36,
-  "open_holds": 12,
-  "calls": 0,
-  "cache_hits": 0,
+  "receipts_verified": 731,
+  "receipts_total": 731,
+  "findings": 515,
+  "open_holds": 17,
+  "calls": 11,
+  "cache_hits": 40,
   "retries": 0,
   "failovers": 0,
-  "tokens_in": 0,
-  "tokens_out": 0,
-  "model_seconds": 2.1,
-  "wall_seconds": 2.1,
-  "list_price_reference_usd": 0.0,
-  "models": [],
+  "tokens_in": 18225,
+  "tokens_out": 34273,
+  "model_seconds": 210.6,
+  "wall_seconds": 210.8,
+  "list_price_reference_usd": 0.019,
+  "models": [
+   "gemini:gemini-3.5-flash-lite",
+   "gemini:gemini-3.6-flash"
+  ],
   "run_statuses": {
-   "bid-20261206-010941-2a32": "failed",
-   "com-20261206-010943-b38f": "failed",
-   "del-20261206-010943-aeb9": "partial",
-   "del-20261206-010944-f8a1": "partial"
-  }
+   "bid-20261206-012345-f130": "complete",
+   "com-20261206-012349-a693": "complete",
+   "del-20261206-012350-7de2": "complete",
+   "bid-20261206-012351-6edd": "complete",
+   "bid-20261206-012419-ecce": "complete",
+   "bid-20261206-012526-cea2": "complete",
+   "com-20261206-012559-9530": "complete",
+   "del-20261206-012714-37c7": "complete"
+  },
+  "rescored": "2026-12-06 01:28",
+  "generated": "2026-12-06 01:27"
  }
 ]
