@@ -22,9 +22,6 @@ ReasonCode = Literal[
     "budget_exhausted",
     "provider_failed",
 ]
-
-
-# ---------------------------------------------------------------- documents
 class Page(BaseModel):
     n: int = Field(description="1-based page number (or sheet index for spreadsheets)")
     text: str
@@ -84,9 +81,6 @@ class InputRef(BaseModel):
     role: str = "unknown"
     vision_pages: list[int] = []
     untranscribed_pages: list[int] = []
-
-
-# ------------------------------------------------------------------ evidence
 class Receipt(BaseModel):
     doc_id: str
     page_or_row: str = Field(description='Page number as text ("3") or spreadsheet row ("Pricing!R12")')
@@ -158,9 +152,6 @@ class Envelope(BaseModel):
 
     def open_holds(self) -> list[HoldPoint]:
         return [h for h in self.hold_points if h.status == "open"]
-
-
-# ------------------------------------------------------------------ requests
 class BidSpec(BaseModel):
     files: list[str]
     label: str | None = None

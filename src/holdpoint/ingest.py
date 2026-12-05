@@ -58,9 +58,6 @@ def ingest_many(paths: list[str | Path]) -> dict[str, Document]:
             n += 1
         docs[cand] = ingest(path, cand)
     return docs
-
-
-# ------------------------------------------------------------------- PDF
 def _pdf(p: Path) -> dict:
     import pymupdf as fitz
 
@@ -83,9 +80,6 @@ def render_pdf_page_png(path: str, n: int, dpi: int = 150) -> bytes:
 
     with fitz.open(path) as pdf:
         return pdf[n - 1].get_pixmap(dpi=dpi).tobytes("png")
-
-
-# ------------------------------------------------------------------ DOCX
 def _docx(p: Path) -> dict:
     import docx
     from docx.oxml.ns import qn
@@ -168,9 +162,6 @@ def _docx(p: Path) -> dict:
         "pages": [Page(n=i, text="\n".join(lines)) for i, lines in enumerate(pages, start=1) if lines or i == 1],
         "tables": tables,
     }
-
-
-# ------------------------------------------------------------------ XLSX
 def _cell(v) -> str:
     if v is None:
         return ""
@@ -232,9 +223,6 @@ def _xlsx(p: Path) -> dict:
             tables.append(t)
         pages.append(Page(n=si, text="\n".join(lines), label=ws.title))
     return {"pages": pages, "tables": tables, "warnings": warnings}
-
-
-# ------------------------------------------------------------------- CSV
 def _csv(p: Path) -> dict:
     raw_text = p.read_bytes().decode("utf-8-sig", errors="replace")
     try:
@@ -247,9 +235,6 @@ def _csv(p: Path) -> dict:
     t = _table_from_rows(name, raw)
     lines = [f"{name}!R{n}: " + " | ".join(r) for n, r in raw if any(r)]
     return {"pages": [Page(n=1, text="\n".join(lines), label=name)], "tables": [t] if t else []}
-
-
-# ------------------------------------------------------------------- TXT
 def _txt(p: Path) -> dict:
     text = p.read_bytes().decode("utf-8", errors="replace")
     chunks = text.split("\f") if "\f" in text else [text]

@@ -124,8 +124,6 @@ class LLMClient:
 
     def describe(self) -> str:
         return ", ".join(f"{p.name}:{p.model_main}/{p.model_fast}" for p in self.chain) or "none"
-
-    # ----------------------------------------------------------------- core
     def json_call(self, *, task: str, system: str, user: str, schema: type[T], tier: str = "main",
                   images: list[bytes] | None = None, max_tokens: int = 8192, vision_only: bool = False) -> tuple[T | None, str | None]:
         """Returns (validated object, None) or (None, reason). Never invents a field."""

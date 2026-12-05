@@ -37,8 +37,6 @@ class Run:
         if request is not None and not self.resumed:
             (self.dir / "request.json").write_text(json.dumps({"specialist": specialist, "request": request}, indent=2))
         self.audit("run_resumed" if self.resumed else "run_started", specialist=specialist)
-
-    # ---------------------------------------------------------------- audit
     def audit(self, event: str, **data: Any) -> None:
         line = json.dumps({"ts": now_iso(), "run_id": self.run_id, "event": event, **data}, default=str)
         with self._lock, open(self.dir / "audit.jsonl", "a", encoding="utf-8") as fh:
@@ -51,8 +49,6 @@ class Run:
         if total is not None:
             self.progress["total"] = total
         (self.dir / "progress.json").write_text(json.dumps(self.progress))
-
-    # -------------------------------------------------------------- journal
     def journal_get(self, k: str) -> dict | None:
         p = self.dir / "journal" / f"{k}.json"
         if p.exists():
@@ -61,8 +57,6 @@ class Run:
 
     def journal_put(self, k: str, value: dict) -> None:
         (self.dir / "journal" / f"{k}.json").write_text(json.dumps(value), encoding="utf-8")
-
-    # ---------------------------------------------------------------- state
     def save_state(self, name: str, data: Any) -> None:
         (self.dir / f"{name}.json").write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
 

@@ -9,9 +9,6 @@ from holdpoint.specialists.delivery import (PO_FIELDS, SCHEDULE_FIELDS, combine_
                                             header_score, submittal_adder)
 from holdpoint.specialists.leveler import _arith, _level
 from holdpoint.units import compare
-
-
-# ---------------------------------------------------------------- arithmetic
 def test_arith_lines_match_total():
     lines = [{"kind": "base", "amount": 100000}, {"kind": "line", "amount": 25000}]
     assert _arith(125000, lines)["status"] == "ok"
@@ -31,9 +28,6 @@ def test_arith_mismatch_reports_difference():
 
 def test_arith_without_total_is_not_checked():
     assert _arith(None, [{"kind": "line", "amount": 5}])["status"] == "not_checked"
-
-
-# ------------------------------------------------------------------ leveling
 def _lev_fixture(b_status="excluded", b_option=None):
     scope = [{"id": "S01", "name": "Gear"}, {"id": "S02", "name": "Start-up"}]
     rec = [{"doc_id": "x", "page_or_row": "1", "quote": "q"}]
@@ -82,9 +76,6 @@ def test_arith_mismatch_gives_base_range_until_resolved():
     assert (_level(rows, matrix, eff, scope, set())["B1"]["base_low"], _level(rows, matrix, eff, scope, set())["B1"]["base_high"]) == (100000, 118000)
     rows["B1"]["total_choice"] = "Sum of lines governs"
     assert _level(rows, matrix, eff, scope, set())["B1"]["base_low"] == 118000
-
-
-# --------------------------------------------------------------------- units
 def test_units_deviation():
     assert compare(">=", 200, "kA", 160, "kA")[0] == "deviates"
 
@@ -97,9 +88,6 @@ def test_units_convert_before_comparing():
 def test_units_incomparable_is_unclear():
     assert compare(">=", 65, "kA", 480, "V")[0] == "unclear"
     assert compare(">=", 65, "kA", 65, "furlongs per fortnight squared")[0] == "unclear"
-
-
-# ------------------------------------------------------------ column mapper
 def test_fuzzy_map_handles_renamed_headers():
     po = fuzzy_map(["PO No.", "Line Desc", "Supplier", "Vendor Promise (Ship)", "Sub. Status", "Sched Ref"], PO_FIELDS)
     assert po["vendor"][0] == "Supplier"
@@ -119,9 +107,6 @@ def test_mapper_and_model_disagreeing_caps_confidence():
 
     out = combine_maps({"promised_date": ("Ship Date", 0.9)}, {"promised_date": FieldMap(field="promised_date", header="ETA", confidence=0.95)})
     assert out["promised_date"]["confidence"] <= 0.6 and set(out["promised_date"]["alternatives"]) == {"ETA", "Ship Date"}
-
-
-# ------------------------------------------------------------------ buffers
 def test_buffer_is_a_range_with_transit_and_resubmittal():
     t = Assumption(name="transit_days", low=3, high=10)
     b = compute_buffer(date(2027, 8, 30), date(2027, 8, 1), "ship", t, (14, 28), slip_days=0)
@@ -133,9 +118,6 @@ def test_submittal_status_adds_cycle():
     assert submittal_adder("Approved", cyc)[:2] == (0, 0)
     assert submittal_adder("Revise & Resubmit", cyc)[:2] == (14, 28)
     assert submittal_adder("", cyc)[:2] == (0, 28)
-
-
-# ----------------------------------------------------------------- mutations
 def _bid():
     return Document(id="b1", filename="b1.pdf", path="b1.pdf", sha256="0", kind="pdf", pages=[
         Page(n=1, text="Proposal\nBase bid: $250,000\nTotal: $250,000\nShort-circuit rating 65 kA symmetrical."),
@@ -160,9 +142,6 @@ def test_date_swap_on_a_table():
                  pages=[Page(n=1, text="po!R1: PO | Item | Promise Date\npo!R2: P1 | Pump | 2027-05-01")])
     md, trap = mutate.swap_delivery_date(d, days=35)
     assert md.tables[0].rows[0][2] == "2027-06-05" and "2027-06-05" in md.pages[0].text
-
-
-# ------------------------------------------------------------------ detection
 def test_detect_needs_a_verified_receipt_on_the_mutated_text():
     d = _bid()
     md, trap = mutate.insert_exclusion(d, "arc-flash study", seed=1)

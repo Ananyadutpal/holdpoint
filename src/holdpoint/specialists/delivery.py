@@ -60,9 +60,6 @@ class ActionRaw(BaseModel):
 
 class ActionsOut(BaseModel):
     actions: list[ActionRaw] = []
-
-
-# ----------------------------------------------------------- header mapping
 def header_score(header: str, synonym: str) -> float:
     """0-1. Exact = 1. A synonym that covers only part of the header scores lower, so
     'Vendor Promise (Ship)' is a better promised date than it is a vendor."""
@@ -109,9 +106,6 @@ def combine_maps(fuzzy: dict, llm: dict[str, FieldMap]) -> dict[str, dict]:
         else:
             out[f] = {"header": None, "confidence": 0.0, "basis": "not found"}
     return out
-
-
-# ------------------------------------------------------------------ dates
 def parse_date(s: str | None) -> date | None:
     if not s or not re.search(r"\d", str(s)):
         return None
@@ -147,9 +141,6 @@ def compute_buffer(need_by: date, promised: date, promised_kind: str, transit: A
     worst = promised + timedelta(days=t_hi + sub_add[1] + slip_days)
     return {"arrive_best": best.isoformat(), "arrive_worst": worst.isoformat(),
             "buffer_best": (need_by - best).days, "buffer_worst": (need_by - worst).days}
-
-
-# ------------------------------------------------------------------ extract
 def _table(doc: Document) -> Table | None:
     return max(doc.tables, key=lambda t: len(t.rows), default=None)
 
@@ -208,9 +199,6 @@ def extract(req: DeliveryRequest, run: Run, llm: LLMClient, holds: Holds, preloa
     state["holds_extract"] = [h.model_dump() for h in holds.all()]
     run.save_state("delivery_state", state)
     return state
-
-
-# ------------------------------------------------------------------ compute
 def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
     docs = load_docs(run)
     req = DeliveryRequest.model_validate(state["request"])
@@ -379,9 +367,6 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
         env.status = "partial"
         env.skipped.append("Buffers not computed: a required column is unmapped. See hold points.")
     return env
-
-
-# -------------------------------------------------------------------- entry
 def assess_delivery_risk(schedule_file: str, po_file: str, as_of: str, transit: str = "3-10", resubmittal: str = "14-28",
                          run_id: str | None = None, provider: str | None = None, extra_commitments: list[dict] | None = None,
                          request_body: dict | None = None, preloaded: dict[str, Document] | None = None,

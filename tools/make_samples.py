@@ -18,9 +18,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "samples" / "project_alpha"
 LABEL = "SYNTHETIC FIXTURE - fictional vendor and data, created by the HOLDPOINT team for testing. Not a real offer."
-
-
-# ------------------------------------------------------------------ helpers
 def pdf_pages(path: Path, pages: list[list[tuple[str, str]]], image_pages: dict[int, bytes] | None = None) -> None:
     """pages: list of [(style, text)], style in {h1,h2,p,small,mono,row}. image_pages: {page_index: png}."""
     from reportlab.lib.pagesizes import LETTER
@@ -110,9 +107,6 @@ def scanned_png(lines: list[str], seed: int = 7) -> bytes:
 
 def money(v: int) -> str:
     return f"${v:,.0f}"
-
-
-# --------------------------------------------------------------------- spec
 def make_spec(d: Path) -> None:
     p1 = [
         ("small", LABEL + " This specification was written by the HOLDPOINT team; it is not a published UFGS section."),
@@ -162,9 +156,6 @@ def make_spec(d: Path) -> None:
         ("p", "3.2 Field start-up and acceptance testing shall follow NETA ATS. The Contractor shall shall not energize equipment before acceptance testing is complete.".replace("shall shall", "shall")),
     ]
     pdf_pages(d / "26_23_00_switchgear_spec.pdf", [p1, p2])
-
-
-# --------------------------------------------------------------------- bids
 def bid_a(d: Path) -> None:  # Brindlemoor: PDF, validity buried in T&Cs, off-loading excluded, warranty short
     lines = [("Switchgear lineup SWGR-1, 4000 A EO main, 8 feeder sections", 402000), ("Power metering and monitoring", 18500),
              ("Surge protective device (SPD) at main bus", 9200), ("Factory witness testing", 6500),
@@ -287,9 +278,6 @@ def bid_d(d: Path) -> None:  # Pemberly-Vost: PDF with a scanned T&C page that e
         "5. Payment: net 30.",
     ])
     pdf_pages(d / "pemberly_vost_quote.pdf", [p1, []], image_pages={1: scan})
-
-
-# --------------------------------------------------------------- submittal
 def submittal(d: Path) -> None:  # Corvane datasheet: SPD 160 kA (deviation), no IR windows (missing)
     p1 = [("small", LABEL), ("h1", "Corvane Power Systems"), ("h2", "Product Data: CPS-SG4K Low-Voltage Switchgear"),
           ("p", "Submittal for Project Alpha, Section 26 23 00. Submittal no. CPS-SUB-0193, revision 0."),
@@ -308,9 +296,6 @@ def submittal(d: Path) -> None:  # Corvane datasheet: SPD 160 kA (deviation), no
           ("h2", "Testing"),
           ("p", "Production tests per IEEE C37.20.1. Witness testing available on request.")]
     pdf_pages(d / "corvane_cps_sg4k_submittal.pdf", [p1, p2])
-
-
-# -------------------------------------------------------------- schedule/PO
 def schedule(d: Path) -> None:
     with open(d / "schedule_export.csv", "w", newline="") as fh:
         w = csv.writer(fh)

@@ -129,7 +129,7 @@ def selftest(cases: Optional[str] = typer.Option(None, help="Case folder(s), com
              seeds: int = typer.Option(1, help="Mutation seeds per trap"),
              out: str = typer.Option("docs/SCORECARD.md"),
              rescore: bool = typer.Option(False, "--rescore", help="Re-match ground truth against the last run's envelopes; no model calls")):
-    """We attack ourselves: plant known traps, run the specialists, score recall and false alarms."""
+    """Plant known traps in the sample documents, run the specialists, and score what they caught and what they flagged by mistake."""
     from .selftest import run_selftest
     from .selftest import rescore as do_rescore
 

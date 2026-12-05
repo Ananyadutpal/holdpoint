@@ -91,9 +91,6 @@ def _judge_prompt(reqs: list[dict], passages: str) -> str:
         "For numeric requirements give the offered value and unit exactly as the submittal states them (we compare "
         "numbers ourselves). Quote the submittal text you relied on as the receipt (doc_id and page as tagged). For "
         f"missing, give no receipt.\n\nREQUIREMENTS:\n{rtxt}\n\nSUBMITTAL TEXT:\n{passages}")
-
-
-# ------------------------------------------------------------------ extract
 def extract(req: ComplianceRequest, run: Run, llm: LLMClient, holds: Holds, preloaded=None, upstream_docs=None) -> dict:
     roles = {p: "spec" for p in req.spec_docs} | {p: "submittal" for p in req.submittal_docs}
     docs, inputs, skipped = prepare_docs(req.spec_docs + req.submittal_docs, run, llm, holds, roles, preloaded)
@@ -172,9 +169,6 @@ def extract(req: ComplianceRequest, run: Run, llm: LLMClient, holds: Holds, prel
              "holds_extract": [h.model_dump() for h in holds.all()]}
     run.save_state("compliance_state", state)
     return state
-
-
-# ------------------------------------------------------------------ compute
 def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
     docs = load_docs(run)
     req = ComplianceRequest.model_validate(state["request"])
@@ -258,7 +252,6 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
         if override:
             f.values["human_override"] = override
             f.status = "complies" if "complies" in override.lower() else "deviates" if "deviation" in override.lower() else f.status
-        # missing items rest on a spec receipt plus a whole-document search, so score them that way
         # a 'missing' item rests on the spec quote plus a whole-submittal search that found nothing
         finalize_finding(f, 1.0 if vals.get("compare") else selfc, docs, holds, agreement=agree,
                          hold_key=f"req:{rid}", options=OPTS,
@@ -292,9 +285,6 @@ def _claim(r: dict, status: str, vals: dict, j: dict | None) -> str:
             return f"{c}: submittal never mentions {', '.join(vals['missing_standards'])}."
         return f"{c}: submittal doesn't address it: {base}."
     return f"{c} unclear: {base}." + (f" {vals['note']}." if vals.get("note") else "")
-
-
-# -------------------------------------------------------------------- entry
 def check_compliance(spec_docs: list[str], submittal_docs: list[str], vendor: str | None = None, run_id: str | None = None,
                      provider: str | None = None, preloaded: dict[str, Document] | None = None, upstream_run_id: str | None = None) -> Envelope:
     req = ComplianceRequest(spec_docs=[str(Path(p).resolve()) for p in spec_docs],

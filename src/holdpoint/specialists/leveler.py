@@ -34,9 +34,6 @@ SPEC_NAME_RE = re.compile(r"(spec|rfp|rfq|itb|scope|section|requirements|tender|
 SKIP_DIR_RE = re.compile(r"(submittal|schedule|po[_ -]?log|purchase|award|output|runs?)$", re.I)
 STATUSES = ["included", "excluded", "by_others", "allowance", "not_mentioned", "ambiguous"]
 GAP_STATUSES = {"excluded", "by_others", "not_mentioned", "ambiguous"}
-
-
-# ------------------------------------------------------------- LLM schemas
 def _money(v: Any) -> Any:
     if v is None or isinstance(v, (int, float)):
         return v
@@ -132,9 +129,6 @@ class DocRole(BaseModel):
 
 class DocRoles(BaseModel):
     docs: list[DocRole] = []
-
-
-# --------------------------------------------------------- request handling
 def request_from_path(path: str | Path) -> tuple[LevelerRequest, Path]:
     p = Path(path)
     if p.is_file() and p.suffix.lower() == ".json":
@@ -173,9 +167,6 @@ def request_from_path(path: str | Path) -> tuple[LevelerRequest, Path]:
 def _abs(base: Path, f: str) -> str:
     fp = Path(f)
     return str(fp if fp.is_absolute() else (base / fp))
-
-
-# --------------------------------------------------------------- prompts
 SYSTEM = (
     "You are a meticulous construction estimator leveling bids for a procurement team. You read every word, "
     "including cover letters, footnotes, notes, exclusions lists, clarifications, terms and conditions and cell "
@@ -229,9 +220,6 @@ def _bid_prompt(batch: str, scope: list[dict], package: str, hints: str, part: s
         f"PATTERN HINTS (sentences a regex flagged as possible exclusions/conditions; verify each yourself):\n{hints}\n\n"
         f"BID TEXT:\n{batch}"
     )
-
-
-# --------------------------------------------------------------- extraction
 def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Holds,
             preloaded: dict[str, Document] | None = None) -> dict:
     spec_paths = [_abs(base, f) for f in req.spec_or_rfp_docs]
@@ -427,7 +415,7 @@ def _merge_bid(parts: list[tuple[str, BidExtraction]], docs: dict[str, Document]
 
 
 def _unaccounted_exclusions(b: dict, docs: dict[str, Document], scope: list[dict]) -> list[dict]:
-    """Exclusion-looking sentences that no finding cites. Mapped to scope where we can."""
+    """Sentences that look like exclusions but that no finding cites, matched to a scope item when one fits."""
     cited: list[tuple[str, str]] = []
     for cov in b["coverage"].values():
         for r in cov["receipts"] + (cov.get("contradicts") or {}).get("receipts", []):
@@ -454,9 +442,6 @@ def _overlap(a: str, b: str) -> bool:
     from rapidfuzz import fuzz
 
     return len(a) > 15 and len(b) > 15 and fuzz.partial_ratio(a, b) >= 90
-
-
-# ------------------------------------------------------------------ compute
 def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
     """Pure Python. Same facts + same resolutions = same answer."""
     docs = load_docs(run)
@@ -506,7 +491,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         bid, name = b["bid_id"], rows[b["bid_id"]]["vendor"]
         matrix[bid] = {}
         sk = b.get("skeptic", {})
-        # --- coverage
         for s in scope:
             sid = s["id"]
             cov = dict(b["coverage"].get(sid) or {"status": "not_mentioned", "receipts": [], "self": 0.6})
@@ -589,8 +573,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
             matrix[bid][sid] = {"status": f.status, "effective": eff, "price": cov.get("price"),
                                 "priced_as": cov.get("priced_as"), "finding_id": fid, "hold": f.hold_point_id,
                                 "receipts": [r.model_dump() for r in f.receipts]}
-
-        # --- stated total + arithmetic (Python adds; the model only reads)
         stated = b.get("stated_total")
         trec = R([b["total_receipt"]]) if b.get("total_receipt") else []
         lines = [li for li in b["line_items"] if li.get("amount") is not None]
@@ -625,8 +607,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
             fa.claim = f"{name}: not enough priced lines to re-add ({sum_info.get('reason', '')})."
         fa.confidence, fa.confidence_parts = (0.99, {"computed": 1.0}) if fa.status in ("ok", "mismatch") else (0.6, {"computed": 0.0})
         findings.append(fa)
-
-        # --- conditions (validity, warranty, escalation ...)
         for ci, c in enumerate(b["conditions"]):
             fc = Finding(id=f"F-{bid}-cond{ci + 1}", specialist=SPECIALIST, kind="condition", subject=bid,
                          claim=f"{name}: {c['summary']}", status=c["type"],
@@ -648,7 +628,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                          claim=f"{name}, fine print: “{ux['text'][:200]}” (found by pattern scan; not on our scope list).",
                          status="exclusion", values={"type": "exclusion", "found_by": "pattern"}, receipts=[rec])
             findings.append(finalize_finding(fx, 0.7, docs, holds))
-        # --- lead time
         lt = b.get("lead_time")
         if lt:
             fl = Finding(id=f"F-{bid}-lead", specialist=SPECIALIST, kind="lead_time", subject=bid,
@@ -699,9 +678,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                            "requirements": state.get("requirements", [])})
     env.status = "partial" if state.get("skipped") else "complete"
     return env
-
-
-# ------------------------------------------------------------------ helpers
 def _m(v) -> str:
     return "n/a" if v is None else f"${v:,.0f}"
 
@@ -928,9 +904,6 @@ def _recommend(rows, matrix, scope, critical, holds: Holds, findings: list[Findi
     findings.append(fr)
     return {"status": "recommended", "bid_id": top["bid_id"], "vendor": top["vendor"], "reasons": reasons,
             "before_you_sign": before, "ranking": ranking, "lead_time": top.get("lead_time")}
-
-
-# --------------------------------------------------------------------- entry
 def level_bids(path: str | Path | None = None, req: LevelerRequest | None = None, base: Path | None = None,
                run_id: str | None = None, provider: str | None = None, preloaded: dict[str, Document] | None = None,
                write_outputs: bool = True) -> Envelope:

@@ -42,9 +42,6 @@ def write_leveler_outputs(env: Envelope, run: Run) -> dict[str, str]:
     out["award_memo_md"] = run.rel_output("award_memo.md")
     out["award_memo_html"] = run.rel_output("award_memo.html")
     return out
-
-
-# ------------------------------------------------------------------ workbook
 def leveling_workbook(env: Envelope, path: Path) -> None:
     import openpyxl
     from openpyxl.comments import Comment
@@ -64,8 +61,6 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
         txt = "\n".join([extra] + [_rtext(r) for r in receipts[:4]]).strip()
         if txt:
             cell.comment = Comment(txt[:1500], "HOLDPOINT", width=420, height=160)
-
-    # --- Sheet 1: scope matrix
     ws = wb.active
     ws.title = "Scope matrix"
     ws["A1"] = f"{res.get('project') or ''} | {res.get('package') or ''} | bid leveling".strip(" |")
@@ -109,8 +104,6 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
     for j in range(len(bids)):
         ws.column_dimensions[L(4 + j)].width = 24
     ws.freeze_panes = "D5"
-
-    # --- Sheet 2: leveling with live formulas
     lv = wb.create_sheet("Leveling")
     lv["A1"] = "Leveled price = base + cost to cover each gap. Gap costs come only from the bidder's own option or other bidders' prices (cited in comments)."
     lv["A1"].font = Font(italic=True, color=MUTED)
@@ -176,8 +169,6 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
     lv.column_dimensions["A"].width = 44
     for j in range(2 * len(bids)):
         lv.column_dimensions[L(2 + j)].width = 17
-
-    # --- Sheet 3: conditions
     cs = wb.create_sheet("Conditions")
     cs.append(["Bidder", "Type", "What it says", "Flag", "Confidence", "Source"])
     for c in cs[1]:
@@ -191,8 +182,6 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
                 cs.cell(row=cs.max_row, column=4).fill = fill(HOLD)
     for col, w in zip("ABCDEF", (24, 16, 70, 40, 11, 80)):
         cs.column_dimensions[col].width = w
-
-    # --- Sheet 4: hold points
     hs = wb.create_sheet("Hold points")
     hs.append(["ID", "Status", "Reason", "Question for you", "Options", "Resolution"])
     for c in hs[1]:
@@ -208,9 +197,6 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
             for c in row:
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     wb.save(path)
-
-
-# --------------------------------------------------------------------- emails
 def clarification_emails(env: Envelope) -> dict[str, str]:
     res = env.result
     scope = {s["id"]: s["name"] for s in res["scope"]}
@@ -254,9 +240,6 @@ def _vendorize(q: str, vendor: str) -> str:
     q = q.replace(poss(vendor) + " ", "your ").replace(f"{vendor}'s ", "your ").replace(f"{vendor} ", "you ")
     q = q.replace("you says", "your proposal says")
     return q
-
-
-# ------------------------------------------------------------------- memo
 def award_memo(lev: Envelope, compliance: Envelope | None = None, delivery: Envelope | None = None,
                metrics=None) -> tuple[str, str]:
     res = lev.result

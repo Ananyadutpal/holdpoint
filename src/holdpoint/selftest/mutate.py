@@ -173,9 +173,6 @@ def break_total(doc: Document, seed: int = 0, delta: float = 12000) -> tuple[Doc
                 return d, Trap(kind="broken_total", doc_id=d.id, page_or_row=str(pg.n), old=m.group(0), new=new,
                                inserted_text=lines[tgt].strip(), description=f"Changed the stated total {m.group(0)} -> {new} in {d.filename} p.{pg.n}.")
     return None
-
-
-# ------------------------------------------------------------------ helpers
 def _num(s: str) -> float | None:
     try:
         return float(re.sub(r"[^\d.]", "", s))

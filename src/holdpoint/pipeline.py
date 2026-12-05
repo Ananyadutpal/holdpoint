@@ -13,9 +13,6 @@ from .llm import LLMClient
 from .models import Document, Envelope, Finding, InputRef, Receipt
 from .run import Holds, Run
 from .verify import verify
-
-
-# ------------------------------------------------------------ LLM-facing bits
 class RawReceipt(BaseModel):
     doc_id: str = ""
     page_or_row: str = Field("", description='page number like "3", or spreadsheet row like "Pricing!R12"')
@@ -46,9 +43,6 @@ RECEIPT_RULES = (
     "(e.g. Pricing!R12) and quote the cell values separated by ' | '. Never paraphrase inside a quote. "
     "Never name a vendor, product, model number or standard that is not in the documents."
 )
-
-
-# -------------------------------------------------------------- doc preparation
 def prepare_docs(paths: list[str], run: Run, llm: LLMClient | None, holds: Holds, roles: dict[str, str] | None = None,
                  preloaded: dict[str, Document] | None = None) -> tuple[dict[str, Document], list[InputRef], list[str]]:
     """Ingest, transcribe scans with vision when we can, and say plainly what we could not read.
@@ -107,9 +101,6 @@ def load_docs(run: Run) -> dict[str, Document]:
 
 def doc_text_batches(doc: Document) -> list[str]:
     return [render_pages(b, doc.id) for b in page_batches(doc)]
-
-
-# ------------------------------------------------------------------- receipts
 def check_receipts(raws: list[RawReceipt] | list[Receipt], docs: dict[str, Document], default_doc: str | None = None
                    ) -> list[Receipt]:
     out = []
@@ -129,9 +120,6 @@ def is_vision(receipts: list[Receipt], docs: dict[str, Document]) -> bool:
             if pg and pg.source_mode == "vision":
                 return True
     return False
-
-
-# -------------------------------------------------------------------- skeptic
 class Review(BaseModel):
     finding_id: str
     verdict: str = Field("agree", description='"agree" or "object"')
@@ -186,9 +174,6 @@ def skeptic_review(llm: LLMClient, doc: Document, claims: list[tuple[str, str]],
     if not ran_any:
         return {fid: ("not_run", None, "") for fid, _ in claims}
     return results
-
-
-# ------------------------------------------------------------------- finalise
 def finalize_finding(f: Finding, self_rating: float, docs: dict[str, Document], holds: Holds,
                      agreement: bool | None = None, hold_question: str | None = None, hold_key: str | None = None,
                      options: list[str] | None = None, absence_checked: bool = False) -> Finding:

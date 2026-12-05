@@ -44,9 +44,6 @@ class Provider:
     def generate(self, *, model: str, system: str, user: str, images: list[bytes] | None,
                  json_mode: bool, max_tokens: int, timeout: float) -> LLMResponse:
         raise NotImplementedError
-
-
-# ------------------------------------------------------------------ Gemini
 class GeminiProvider(Provider):
     name = "gemini"
     supports_vision = True
@@ -88,9 +85,6 @@ class GeminiProvider(Provider):
         tout = ((um.candidates_token_count or 0) + (getattr(um, "thoughts_token_count", 0) or 0)) if um else 0
         text = resp.text or ""
         return LLMResponse(text=text, tokens_in=tin, tokens_out=tout, model=model, provider=self.name)
-
-
-# ---------------------------------------------------- OpenAI-compatible APIs
 class OpenAICompatProvider(Provider):
     """Groq, OpenRouter, NVIDIA NIM, Mistral, Together, Ollama's /v1 ... anything that speaks chat/completions."""
 
