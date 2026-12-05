@@ -123,14 +123,22 @@ def verify_cmd(envelope: str = typer.Argument(..., help="Envelope JSON file or r
 
 
 @app.command()
-def selftest(cases: str = typer.Option("samples/project_alpha", help="Sample package folder(s), comma-separated"),
+def selftest(cases: Optional[str] = typer.Option(None, help="Case folder(s), comma-separated. Default: every folder under "
+                                                           "./samples that has a chain.json or manifest.json"),
              provider: Optional[str] = typer.Option(None, help="Provider(s), comma-separated; default env"),
              seeds: int = typer.Option(1, help="Mutation seeds per trap"),
              out: str = typer.Option("docs/SCORECARD.md")):
     """We attack ourselves: plant known traps, run the specialists, score recall and false alarms."""
     from .selftest import run_selftest
 
-    typer.echo(run_selftest([c.strip() for c in cases.split(",")],
+    if cases:
+        found = [c.strip() for c in cases.split(",")]
+    else:
+        root = Path("samples")
+        found = sorted(str(d) for d in root.iterdir() if d.is_dir() and ((d / "chain.json").exists() or (d / "manifest.json").exists()))             if root.is_dir() else []
+    if not found:
+        raise typer.BadParameter("No case folders. Pass --cases or run from a folder with samples/<case>/manifest.json.")
+    typer.echo(run_selftest(found,
                             [p.strip() for p in provider.split(",")] if provider else [None], seeds, out))
 
 

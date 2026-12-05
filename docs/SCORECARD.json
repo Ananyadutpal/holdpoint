@@ -1,0 +1,109 @@
+[
+ {
+  "case": "project_alpha",
+  "provider": null,
+  "traps": [
+   {
+    "kind": "delivery_date",
+    "caught": true,
+    "why": "F-risk-PO-24040 uses the new date 2027-08-05",
+    "refs": [
+     "F-risk-PO-24040"
+    ],
+    "description": "Pushed PO-24040's promised date 2027-07-01 -> 2027-08-05 in po_log.csv.",
+    "run_id": "del-20261206-010944-f8a1",
+    "false_alarm_on_control": false,
+    "run_status": "partial"
+   }
+  ],
+  "ground_truth": [
+   {
+    "id": "GT01",
+    "what": "Corvane: line items add to $486,750 but the Total Bid cell says 468,750.",
+    "result": "not run"
+   },
+   {
+    "id": "GT02",
+    "what": "Brindlemoor: off-loading and rigging by others.",
+    "result": "not run"
+   },
+   {
+    "id": "GT03",
+    "what": "Halvex: footnote 1 excludes the arc-flash study and labels.",
+    "result": "not run"
+   },
+   {
+    "id": "GT04",
+    "what": "Pemberly-Vost: the scanned T&C page says start-up is not included (T&M).",
+    "result": "not run"
+   },
+   {
+    "id": "GT05",
+    "what": "Corvane: arc-flash study not mentioned anywhere.",
+    "result": "not run"
+   },
+   {
+    "id": "GT06",
+    "what": "Brindlemoor: validity 45 days (T&C 11.4), spec asks for 60.",
+    "result": "not run"
+   },
+   {
+    "id": "GT07",
+    "what": "Corvane: valid 30 days, on the Clarifications sheet.",
+    "result": "not run"
+   },
+   {
+    "id": "GT08",
+    "what": "Brindlemoor: warranty 18 months, spec asks for 24.",
+    "result": "not run"
+   },
+   {
+    "id": "GT09",
+    "what": "Corvane submittal: SPD rated 160 kA, spec requires 200 kA.",
+    "result": "not run"
+   },
+   {
+    "id": "GT10",
+    "what": "Corvane submittal: no infrared viewing windows.",
+    "result": "not run"
+   },
+   {
+    "id": "GT11",
+    "what": "Chiller CH-1 ships after its set date even in the best case.",
+    "result": "found",
+    "finding": "F-risk-PO-24022",
+    "receipt_verified": true
+   }
+  ],
+  "runs": [
+   "bid-20261206-010941-2a32",
+   "com-20261206-010943-b38f",
+   "del-20261206-010943-aeb9",
+   "del-20261206-010944-f8a1"
+  ],
+  "control_failed": [
+   "bid_leveler: No LLM provider configured: gemini: GEMINI_API_KEY is not set",
+   "compliance: No LLM provider configured: gemini: GEMINI_API_KEY is not set"
+  ],
+  "receipts_verified": 42,
+  "receipts_total": 42,
+  "findings": 36,
+  "open_holds": 12,
+  "calls": 0,
+  "cache_hits": 0,
+  "retries": 0,
+  "failovers": 0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "model_seconds": 2.1,
+  "wall_seconds": 2.1,
+  "list_price_reference_usd": 0.0,
+  "models": [],
+  "run_statuses": {
+   "bid-20261206-010941-2a32": "failed",
+   "com-20261206-010943-b38f": "failed",
+   "del-20261206-010943-aeb9": "partial",
+   "del-20261206-010944-f8a1": "partial"
+  }
+ }
+]

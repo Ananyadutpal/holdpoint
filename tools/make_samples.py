@@ -315,7 +315,7 @@ def schedule(d: Path) -> None:
     with open(d / "schedule_export.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["Act ID", "Activity Description", "Orig Dur", "Early Start", "Early Finish", "TF (days)", "Crit?"])
-        w.writerow(["A1000", "Notice to proceed", "0", "2026-12-07", "2026-12-07", "0", "Y"])
+        w.writerow(["A1000", "Notice to proceed (SYNTHETIC schedule, fictional project)", "0", "2026-12-07", "2026-12-07", "0", "Y"])
         w.writerow(["M3200", "Set chiller CH-1 on roof", "5", "2027-06-21", "2027-06-25", "0", "Y"])
         w.writerow(["M3100", "Set generator GEN-1", "4", "2027-07-12", "2027-07-15", "6", "N"])
         w.writerow(["E2400", "Install ATS-1", "3", "2027-08-02", "2027-08-04", "20", "N"])
