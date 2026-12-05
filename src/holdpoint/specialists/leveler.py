@@ -208,7 +208,9 @@ def _bid_prompt(batch: str, scope: list[dict], package: str, hints: str, part: s
     return (
         f"PACKAGE: {package or 'unspecified'}\nYou are reading {part} of ONE bidder's documents.\n\nSCOPE LIST:\n{scope_txt}\n\n"
         "For EVERY scope id give a coverage entry with status:\n"
-        "  included = the bid clearly includes it (its own priced line, or stated as included in the base / lump sum)\n"
+        "  included = the bid clearly includes it IN THE BASE TOTAL (its own priced line, or stated as included in the base / lump sum)\n"
+        "  An item offered only as an option / alternate / 'add $X' that is NOT in the base total is NOT included: "
+        "status=excluded, priced_as=option, price=the add amount.\n"
         "  excluded = the bid says it is excluded / not included / not in contract\n"
         "  by_others = the bid says others or the owner provide it\n"
         "  allowance = the bid carries an allowance amount for it\n"
