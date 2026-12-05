@@ -252,7 +252,7 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
                                options=OPTS, blocking=[f.id], receipts=f.receipts)
                 f.hold_point_id = h.id
         if status == "unclear" and not f.hold_point_id:
-            h = holds.open(f"req:{rid}", "ambiguous_scope", f"{r.get('clause') or rid}: {claim} Complies or not?",
+            h = holds.open(f"req:{rid}", "ambiguous_scope", f"{claim} Complies or not?",
                            options=OPTS, blocking=[f.id], receipts=f.receipts)
             f.hold_point_id = h.id
         if override:

@@ -252,7 +252,8 @@ def _vendorize(q: str, vendor: str) -> str:
 
 
 # ------------------------------------------------------------------- memo
-def award_memo(lev: Envelope, compliance: Envelope | None = None, delivery: Envelope | None = None) -> tuple[str, str]:
+def award_memo(lev: Envelope, compliance: Envelope | None = None, delivery: Envelope | None = None,
+               metrics=None) -> tuple[str, str]:
     res = lev.result
     rec = res.get("recommendation", {})
     envs = [e for e in (lev, compliance, delivery) if e]
@@ -282,7 +283,7 @@ def award_memo(lev: Envelope, compliance: Envelope | None = None, delivery: Enve
     md += ["", "## Before you sign", ""]
     bys = [f"{h.id}: {h.question_for_human}" for h in open_holds] + [x for x in rec.get("before_you_sign", []) if not any(x == h.question_for_human for h in open_holds)]
     md += [f"- [ ] {x}" for x in bys] or ["- Nothing open."]
-    m = lev.metrics
+    m = metrics or lev.metrics
     md += ["", "---", f"Models: {', '.join(m.models) or 'none'}. Calls {m.calls} (+{m.cache_hits} cached), tokens {m.tokens_in:,} in / {m.tokens_out:,} out, "
                        f"{m.seconds:.0f}s. Paid: ${m.cost_usd:.2f}."]
     md_text = "\n".join(md) + "\n"

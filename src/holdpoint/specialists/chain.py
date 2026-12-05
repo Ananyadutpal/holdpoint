@@ -182,7 +182,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
     if lev:
         from ..outputs import award_memo
 
-        md, html_page = award_memo(lev, comp, dl)
+        md, html_page = award_memo(lev, comp, dl, metrics=_merge_metrics(subs_envs))
         for k, name, txt in (("award_memo_md", "award_memo.md", md), ("award_memo_html", "award_memo.html", html_page)):
             run.output_path(name).write_text(txt, encoding="utf-8")
             outputs[k] = run.rel_output(name)
