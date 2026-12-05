@@ -15,7 +15,7 @@ from ..entities import EntityGuard
 from ..llm import LLMClient
 from ..models import Assumption, DeliveryRequest, Document, Envelope, Finding, Receipt, Table
 from ..pipeline import RECEIPT_RULES, RawReceipt, attach_resolutions, check_receipts, guard_findings, load_docs, prepare_docs
-from ..run import Holds, Run, now_iso
+from ..run import Holds, Run, now_iso, write_envelope
 from ..textnorm import key
 
 SPECIALIST = "delivery_risk"
@@ -412,6 +412,6 @@ def recompute(run_id: str) -> Envelope:
     prev = Envelope.model_validate(run.load_state("envelope"))
     env = compute(run.load_state("delivery_state"), run, run.load_state("resolutions") or {})
     env.metrics, env.created_at, env.upstream = prev.metrics, prev.created_at, prev.upstream
-    (run.dir / "envelope.json").write_text(env.model_dump_json(indent=1), encoding="utf-8")
+    write_envelope(run.dir, env)
     run.audit("recomputed", open_holds=len(env.open_holds()))
     return env

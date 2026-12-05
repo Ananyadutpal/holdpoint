@@ -218,11 +218,10 @@ def finalize_finding(f: Finding, self_rating: float, docs: dict[str, Document], 
                   and getattr(docs[r.doc_id].page(int(r.page_or_row)), "source_mode", "") == "vision")
         d = docs[vr.doc_id]
         h = holds.open(f"vision:{d.id}:{vr.page_or_row}", "low_confidence",
-                       f"{d.filename} p.{vr.page_or_row} is a scan we read with vision, so everything from it is capped at "
-                       f"0.70. Check the page and confirm what we read:", options=["Accept as read", "Reject these readings"],
-                       blocking=[f.id], receipts=[vr])
-        if f.claim not in h.question_for_human:
-            h.question_for_human += f" • {f.claim}"
+                       f"{d.filename} p.{vr.page_or_row} is a scan read by vision (capped at 0.70). Accept what we read from it?",
+                       options=["Accept as read", "Reject these readings"], blocking=[f.id], receipts=[vr])
+        if f.id not in h.blocking:
+            h.blocking.append(f.id)
         f.hold_point_id = h.id
     elif below_threshold(c):
         why = "it rests on a vision transcription" if vision and parts.get("vision_cap") else "confidence is low"

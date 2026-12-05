@@ -2,58 +2,54 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>HOLDPOINT / The Desk</title>
+<title>HOLDPOINT</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/static/desk.css">
 </head>
 <body>
-<div class="sheet">
-  <div class="zones-top"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
-  <div class="zones-left"><span>A</span><span>B</span><span>C</span><span>D</span></div>
+<header class="top">
+  <div class="brand">HOLDPOINT</div>
+  <div class="status" id="status">No run loaded.</div>
+  <label class="runpick"><span class="lbl">Run</span><select id="runsel"></select></label>
+</header>
 
-  <header class="strip">
-    <div class="brand">HOLDPOINT <small>the desk</small></div>
-    <div class="status" id="status"><span class="muted">No run loaded.</span></div>
-    <div class="runpick"><span class="lbl" style="font-size:12px">Run</span><select id="runsel"></select></div>
-  </header>
-
+<div class="frame" id="frame">
   <aside class="tray" id="tray">
-    <h3>File tray</h3>
-    <div class="drop" id="drop">Drop a bid folder here.<br><span style="font-size:12px">PDF, DOCX, XLSX, CSV, TXT</span></div>
+    <h2>New run</h2>
+    <button class="drop" id="drop" type="button">Drop a bid folder here, or click to pick one.</button>
     <input type="file" id="folder" webkitdirectory multiple hidden>
-    <div class="pathrow"><input id="path" placeholder="or a folder path"><button class="btn" id="go">Level</button></div>
-    <div class="pathrow"><button class="btn" id="gochain" style="width:100%">Run chain on folder</button></div>
+    <input class="field" id="path" placeholder="or type a folder path" aria-label="Folder path">
+    <div class="btnrow"><button class="btn" id="go" type="button">Level bids</button><button class="btn primary" id="gochain" type="button">Run chain</button></div>
     <div id="inputs"></div>
     <div id="outputs"></div>
-    <button class="btn trap" id="trap" hidden>Plant a trap</button>
-    <p class="muted" id="trapnote" style="font-size:12px;margin:6px 0 0" hidden>Inserts an exclusion into one bid's text, re-runs, and shows whether we caught it.</p>
+    <div id="trapbox" hidden>
+      <button class="btn wide" id="trap" type="button">Plant a trap</button>
+      <p class="note">Inserts an exclusion into one bid's text, re-runs, and shows whether it was caught.</p>
+    </div>
   </aside>
 
   <main class="ledger" id="ledger">
     <div class="empty">
-      <p>Drop a bid folder. We'll read the fine print.</p>
-      <p class="sub">Or type a folder path on the left: bids, plus the spec if you have it.</p>
+      <p>No run loaded.</p>
+      <p class="sub">Pick one from Run at the top right, or drop a bid folder on the left.</p>
     </div>
   </main>
 
-  <section class="source" id="source">
-    <div class="src-head"><span class="lbl" style="font-size:14px">Source</span><span class="fname" id="srcname"></span><span class="src-pages" id="srcpages"></span></div>
+  <section class="source" id="source" aria-label="Source document" aria-hidden="true">
+    <div class="src-head"><span class="fname" id="srcname"></span><span class="src-pages" id="srcpages"></span><button class="btn" id="srcclose" type="button">Close</button></div>
+    <div class="src-find" id="srcfind"></div>
     <div id="srcnote"></div>
-    <div class="src-body" id="srcbody"><div class="src-empty">Click any receipt chip or ledger cell. The page opens here with the quote marked.</div></div>
+    <div class="src-wrap"><div class="src-body" id="srcbody"></div></div>
   </section>
-
-  <footer class="foot" id="foot">Models, tokens, dollars and seconds for the run appear here.</footer>
-  <div class="titleblock" id="tb">
-    <div><span class="k">Drawn by</span>the agents</div>
-    <div><span class="k">Checked by</span>you</div>
-    <div class="sheetno"><span class="k">Sheet</span>H-03</div>
-    <div><span class="k">Run</span><span id="tbrun">-</span></div>
-    <div><span class="k">Rev</span><span id="tbrev">A</span></div>
-  </div>
 </div>
 
-<div class="drawer" id="drawer"></div>
-<div class="toast" id="toast"></div>
+<footer class="foot">
+  <span class="metrics" id="metrics">No run loaded.</span>
+  <span class="tb" title="Drawn by the agents, checked by you">Sheet H-03 · Rev <span id="tbrev">A</span></span>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
 <script src="/static/desk.js"></script>
 </body>
 </html>

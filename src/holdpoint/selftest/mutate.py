@@ -14,6 +14,7 @@ from dateutil import parser as dparser
 from pydantic import BaseModel
 
 from ..models import Document
+from ..textnorm import poss
 
 MONEY = re.compile(r"\$?\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\$\d{4,}(?:\.\d{2})?|\b\d{5,}\b")
 
@@ -130,7 +131,7 @@ def swap_delivery_date(doc: Document, seed: int = 0, days: int = 35) -> tuple[Do
         target = t.rows[ri][0]
         return d, Trap(kind="delivery_date", doc_id=d.id, page_or_row=f"{t.name}!R{rn}", old=old, new=new,
                        inserted_text=" | ".join(t.rows[ri]), target=target,
-                       description=f"Pushed {target}'s promised date {old} -> {new} in {d.filename}.")
+                       description=f"Pushed {poss(target)} promised date {old} -> {new} in {d.filename}.")
     return None
 
 

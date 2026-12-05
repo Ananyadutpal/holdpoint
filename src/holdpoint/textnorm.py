@@ -49,6 +49,12 @@ def words(s: str) -> int:
     return len(s.split())
 
 
+def poss(name: str) -> str:
+    """Possessive: "Corvane Power Systems'", "Halvex's"."""
+    name = str(name)
+    return name + ("'" if name.endswith(("s", "S")) else "'s")
+
+
 def trim_words(s: str, n: int = 40) -> str:
     parts = s.split()
     return s if len(parts) <= n else " ".join(parts[:n])

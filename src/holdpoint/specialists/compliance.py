@@ -13,7 +13,7 @@ from ..llm import LLMClient
 from ..models import ComplianceRequest, Document, Envelope, Finding, Receipt
 from ..pipeline import (RECEIPT_RULES, RawReceipt, attach_resolutions, check_receipts, doc_text_batches,
                         finalize_finding, guard_findings, load_docs, prepare_docs, skeptic_review)
-from ..run import Holds, Run, now_iso
+from ..run import Holds, Run, now_iso, write_envelope
 from ..scan import mentions
 from ..textnorm import compact, key, numbers, sentences
 from ..units import compare
@@ -321,6 +321,6 @@ def recompute(run_id: str) -> Envelope:
     prev = Envelope.model_validate(run.load_state("envelope"))
     env = compute(run.load_state("compliance_state"), run, run.load_state("resolutions") or {})
     env.metrics, env.created_at, env.upstream = prev.metrics, prev.created_at, prev.upstream
-    (run.dir / "envelope.json").write_text(env.model_dump_json(indent=1), encoding="utf-8")
+    write_envelope(run.dir, env)
     run.audit("recomputed", open_holds=len(env.open_holds()))
     return env

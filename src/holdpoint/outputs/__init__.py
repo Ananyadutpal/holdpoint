@@ -7,10 +7,13 @@ from pathlib import Path
 
 from ..models import Envelope, Finding, HoldPoint, Receipt
 from ..run import Run
+from ..textnorm import poss
 
-GREEN, RED, AMBER, BLUE, VELLUM, INK = "D5E5DB", "F2D4CF", "FBEBC0", "DCE4EC", "F2EDE1", "17232F"
-STATUS_FILL = {"included": GREEN, "excluded": RED, "by_others": RED, "allowance": BLUE, "not_mentioned": AMBER,
-               "ambiguous": AMBER}
+# The workbook prints on white, so it uses light versions of the Desk's status colours:
+# green = included/verified, orange = needs a human, grey = neutral (by others, not mentioned, allowance, header).
+VERIFIED, HOLD, NEUTRAL, INK, GRAPHITE = "CFEBDC", "FFD9BF", "E7E9EA", "1B1E21", "444444"
+STATUS_FILL = {"included": VERIFIED, "excluded": HOLD, "by_others": NEUTRAL, "allowance": NEUTRAL,
+               "not_mentioned": NEUTRAL, "ambiguous": HOLD}
 
 
 def _rtext(r: Receipt) -> str:
@@ -73,7 +76,7 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
     ws.append([])
     ws.append(["ID", "Scope item", "Critical"] + [b["vendor"] for b in bids])
     for c in ws[4]:
-        c.font, c.fill, c.border = hdr, fill(VELLUM), box
+        c.font, c.fill, c.border = hdr, fill(NEUTRAL), box
     for s in scope:
         row = [s["id"], s["name"], "yes" if s.get("critical") else ""]
         ws.append(row)
@@ -110,12 +113,12 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
     # --- Sheet 2: leveling with live formulas
     lv = wb.create_sheet("Leveling")
     lv["A1"] = "Leveled price = base + cost to cover each gap. Gap costs come only from the bidder's own option or other bidders' prices (cited in comments)."
-    lv["A1"].font = Font(italic=True, color="5A6570")
+    lv["A1"].font = Font(italic=True, color=GRAPHITE)
     lv.append([])
     head = ["Line"] + [x for b in bids for x in (f"{b['vendor']} low", f"{b['vendor']} high")]
     lv.append(head)
     for c in lv[3]:
-        c.font, c.fill, c.border = hdr, fill(VELLUM), box
+        c.font, c.fill, c.border = hdr, fill(NEUTRAL), box
     first = 4
     lv.append(["Stated total"] + [x for b in bids for x in (b.get("stated_total"), b.get("stated_total"))])
     lv.append(["Sum of priced lines (Python)"] + [x for b in bids for x in (b.get("lines_sum"), b.get("lines_sum"))])
@@ -125,7 +128,7 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
         if b.get("arith") == "mismatch":
             for k in (0, 1):
                 c = lv.cell(row=first + 1, column=2 + 2 * j + k)
-                c.fill = fill(AMBER)
+                c.fill = fill(HOLD)
                 f = fid.get(f"F-{b['bid_id']}-arith")
                 if f:
                     comment(c, f.receipts, f.claim)
@@ -144,7 +147,7 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
             if a:
                 for k in (0, 1):
                     c = lv.cell(row=r, column=2 + 2 * j + k)
-                    c.fill = fill(RED if "option" not in a["basis"] else BLUE)
+                    c.fill = fill(HOLD if "option" not in a["basis"] else NEUTRAL)
                     comment(c, [Receipt.model_validate(x) for x in a["receipts"]], a["basis"])
     lv.append(["Unpriced gaps (no number; see Hold points)"] + [x for b in bids for x in (len(b.get("unpriced_gaps", [])), "")])
     lv.append(["LEVELED TOTAL"] + [None] * (2 * len(bids)))
@@ -177,14 +180,14 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
     cs = wb.create_sheet("Conditions")
     cs.append(["Bidder", "Type", "What it says", "Flag", "Confidence", "Source"])
     for c in cs[1]:
-        c.font, c.fill = hdr, fill(VELLUM)
+        c.font, c.fill = hdr, fill(NEUTRAL)
     by_bid = {b["bid_id"]: b["vendor"] for b in bids}
     for f in env.findings:
         if f.kind in ("condition", "lead_time"):
             cs.append([by_bid.get(f.subject, f.subject), f.values.get("type", f.kind), f.claim, f.values.get("flag", ""),
                        f.confidence, _rtext(f.receipts[0]) if f.receipts else ""])
             if f.values.get("flag"):
-                cs.cell(row=cs.max_row, column=4).fill = fill(AMBER)
+                cs.cell(row=cs.max_row, column=4).fill = fill(HOLD)
     for col, w in zip("ABCDEF", (24, 16, 70, 40, 11, 80)):
         cs.column_dimensions[col].width = w
 
@@ -192,11 +195,11 @@ def leveling_workbook(env: Envelope, path: Path) -> None:
     hs = wb.create_sheet("Hold points")
     hs.append(["ID", "Status", "Reason", "Question for you", "Options", "Resolution"])
     for c in hs[1]:
-        c.font, c.fill = hdr, fill(VELLUM)
+        c.font, c.fill = hdr, fill(NEUTRAL)
     for h in env.hold_points:
         hs.append([h.id, h.status, h.reason_code, h.question_for_human, " / ".join(h.options), h.resolution or ""])
         if h.status == "open":
-            hs.cell(row=hs.max_row, column=2).fill = fill(AMBER)
+            hs.cell(row=hs.max_row, column=2).fill = fill(HOLD)
     for col, w in zip("ABCDEF", (9, 9, 16, 90, 50, 30)):
         hs.column_dimensions[col].width = w
     for ws_ in (cs, hs):
@@ -246,7 +249,7 @@ def _loc(r: Receipt) -> str:
 
 
 def _vendorize(q: str, vendor: str) -> str:
-    q = q.replace(f"{vendor}'s ", "your ").replace(f"{vendor} ", "you ")
+    q = q.replace(poss(vendor) + " ", "your ").replace(f"{vendor}'s ", "your ").replace(f"{vendor} ", "you ")
     q = q.replace("We read you as", "We read your proposal as").replace("you says", "your proposal says")
     return q
 
@@ -293,15 +296,19 @@ def award_memo(lev: Envelope, compliance: Envelope | None = None, delivery: Enve
     sec_html = "".join(f"<h2>{e(t)}</h2><ul>" + "".join(f"<li>{e(x)}</li>" for x in lines) + "</ul>" for t, lines in extra_sections)
     bys_html = "".join(f"<li><span class=box></span>{e(x)}</li>" for x in bys) or "<li>Nothing open.</li>"
     page = f"""<!doctype html><html><head><meta charset=utf-8><title>{e(title)}</title><style>
-body{{background:#F2EDE1;color:#17232F;font:16px/1.5 Georgia,'Source Serif 4',serif;max-width:820px;margin:32px auto;padding:0 24px}}
-h1,h2{{font-family:'Barlow Condensed',Arial Narrow,sans-serif;text-transform:uppercase;letter-spacing:.06em;font-weight:600}}
-h1{{font-size:28px;border-bottom:2px solid #17232F;padding-bottom:6px}} h2{{font-size:19px;margin-top:26px}}
+/* night on screen; white paper, dark ink when printed (this page is the sign-off form) */
+:root{{color-scheme:dark;--page:#121416;--sheet:#1B1E21;--ink:#E7E9EA;--graphite:#9AA1A8;--rule:#343A40;--hold:#FF7A1A}}
+body{{background:var(--page);color:var(--ink);font:16px/1.5 'Source Serif 4',Georgia,serif;max-width:820px;margin:32px auto;padding:0 24px}}
+h1,h2{{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600}}
+h1{{font-size:30px;border-bottom:2px solid var(--ink);padding-bottom:6px}} h2{{font-size:20px;margin-top:26px}}
+ul{{list-style:none;padding-left:0}} li{{border-bottom:1px solid var(--rule);padding:5px 0}}
 table{{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',Consolas,monospace;font-size:13px}}
-td,th{{border-bottom:1px solid #CFC7B4;padding:4px 8px;text-align:left}} .num{{text-align:right}}
-.bys{{border:2px solid #17232F;padding:10px 16px;margin-top:24px;background:#fff8e6}}
-.bys h2{{margin-top:0;color:#17232F}} .bys ul{{list-style:none;padding-left:0}} .box{{display:inline-block;width:12px;height:12px;border:1.5px solid #17232F;margin-right:8px;vertical-align:-1px}}
-.meta{{font-family:'JetBrains Mono',monospace;font-size:12px;color:#5A6570}} .sig{{margin-top:36px;display:flex;gap:40px}} .sig div{{flex:1;border-top:1px solid #17232F;padding-top:4px;font-size:12px}}
-@media print{{body{{background:#fff;margin:0}}}}
+td,th{{border-bottom:1px solid var(--rule);padding:4px 8px;text-align:left}} th{{border-bottom-color:var(--ink)}} .num{{text-align:right}}
+.bys{{position:relative;background:var(--sheet);border:2px solid var(--ink);border-top:6px solid var(--hold);padding:10px 16px;margin-top:48px}}
+.bys h2{{position:absolute;top:-34px;left:-2px;margin:0;background:var(--hold);color:var(--page);font-size:14px;text-transform:uppercase;letter-spacing:.05em;padding:4px 12px 2px}}
+.bys li:last-child{{border-bottom:0}} .box{{display:inline-block;width:12px;height:12px;border:1.5px solid var(--ink);margin-right:8px;vertical-align:-1px}}
+.meta{{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--graphite)}} .sig{{margin-top:36px;display:flex;gap:40px}} .sig div{{flex:1;border-top:1px solid var(--ink);padding-top:4px;font-size:12px}}
+@media print{{:root{{--page:#FFFFFF;--sheet:#FFFFFF;--ink:#111111;--graphite:#444444;--rule:#999999;--hold:#111111}} body{{margin:0}} .bys{{border-top-width:2px;margin-top:24px}} .bys h2{{position:static;background:none;color:var(--ink);padding:0;margin:0 0 6px}}}}
 </style></head><body>
 <p class=meta>{e(res.get('project') or '')} &middot; as of {e(str(res.get('as_of_date')))} &middot; run {e(lev.run_id)}</p>
 <h1>{e(title)}</h1><h2>{e(head)}</h2><ul>{''.join(f'<li>{e(x)}</li>' for x in rec.get('reasons', []))}</ul>

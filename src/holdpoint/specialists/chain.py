@@ -9,7 +9,8 @@ from pathlib import Path
 
 from ..ingest import ingest
 from ..models import Envelope, Finding, HoldPoint, LevelerRequest, Metrics
-from ..run import Holds, Run, load_envelope, now_iso
+from ..run import Holds, Run, load_envelope, now_iso, write_envelope
+from ..textnorm import poss
 from ..scan import mentions
 
 SPECIALIST = "chain"
@@ -106,7 +107,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
     vendor = rec.get("vendor")
     findings: list[Finding] = []
     findings.append(Finding(id="F-step-leveler", specialist=SPECIALIST, kind="handoff", subject="bid_leveler",
-                            claim=(f"Bid Leveler: {rec.get('status', 'no result')}" + (f", {vendor}" if vendor else "") +
+                            claim=(f"Bid leveling: {rec.get('status', 'no result')}" + (f", {vendor}" if vendor else "") +
                                    (" (provisional: award is on hold)" if rec.get("status") == "held" and vendor else "") + "."),
                             status=lev.status if lev else "failed", values={"run_id": lev.run_id if lev else None}))
     for f in (lev.findings if lev else []):
@@ -130,7 +131,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
                                     upstream_run_id=lev.run_id)
         elif stale:
             skipped.append(f"The award moved to {vendor}; the compliance check is still for {comp.result.get('vendor')}. "
-                           f"Run `holdpoint resume {run.run_id}` to check {vendor}'s submittal.")
+                           f"Run `holdpoint resume {run.run_id}` to check {poss(vendor)} submittal.")
         if not named:
             h = chain_holds.open("chain:submittal-vendor", "disagreement",
                                  f"None of the submittals we were given name {vendor}, the bidder we'd award to. Is this the right submittal?",
@@ -140,7 +141,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
                                     hold_point_id=h.id))
         cs = comp.result.get("summary", {}) if comp else {}
         findings.append(Finding(id="F-step-compliance", specialist=SPECIALIST, kind="handoff", subject="compliance",
-                                claim=(f"Compliance on {vendor}'s submittal: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in cs.items()) + ".")
+                                claim=(f"Compliance on {poss(vendor)} submittal: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in cs.items()) + ".")
                                 if comp else "Compliance not run.", status=comp.status if comp else "failed",
                                 values={"run_id": comp.run_id if comp else None, "resubmittal_needed": bool(comp and comp.result.get("resubmittal_needed"))}))
     else:
@@ -169,11 +170,11 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
             s = dl.result.get("summary", {})
             mine = next((f for f in dl.findings if f.kind == "delivery_risk" and f.subject.startswith("award-")), None)
             findings.append(Finding(id="F-step-delivery", specialist=SPECIALIST, kind="handoff", subject="delivery_risk",
-                                    claim=f"Delivery Risk: {s.get('items', 0)} items, {s.get('late', 0)} late, {s.get('at_risk', 0)} at risk."
+                                    claim=f"Delivery risk: {s.get('items', 0)} items, {s.get('late', 0)} late, {s.get('at_risk', 0)} at risk."
                                           + (f" Proposed award: {mine.claim}" if mine else ""),
                                     status=dl.status, values={"run_id": dl.run_id}, receipts=mine.receipts if mine else []))
     else:
-        skipped.append("Delivery Risk skipped: no schedule or PO log in chain.json.")
+        skipped.append("Delivery risk skipped: no schedule or PO log in chain.json.")
     run.save_state("chain_state", state)
 
     # 4. award memo
@@ -231,7 +232,7 @@ def run_chain(path: str | Path, provider: str | None = None, run_id: str | None 
     m = env.metrics
     out = run.finish(env)
     out.metrics = m  # sub-runs did the work; keep their sum, not the chain wrapper's own clock
-    (run.dir / "envelope.json").write_text(out.model_dump_json(indent=1), encoding="utf-8")
+    write_envelope(run.dir, out)
     return out
 
 
@@ -251,6 +252,6 @@ def recompute(run_id: str) -> Envelope:
         routed[hid] = r.get("at")
     run.save_state("chain_state", state)
     env = _drive(state, run, None, allow_llm=False)
-    (run.dir / "envelope.json").write_text(env.model_dump_json(indent=1), encoding="utf-8")
+    write_envelope(run.dir, env)
     run.audit("recomputed", open_holds=len(env.open_holds()))
     return env

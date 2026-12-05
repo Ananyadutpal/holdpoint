@@ -23,9 +23,9 @@ from ..llm import LLMClient
 from ..models import BidSpec, Document, Envelope, Finding, LevelerRequest, Receipt
 from ..pipeline import (RECEIPT_RULES, RawReceipt, attach_resolutions, check_receipts, doc_text_batches,
                         finalize_finding, guard_findings, load_docs, prepare_docs, skeptic_review)
-from ..run import Holds, Run, now_iso
+from ..run import Holds, Run, now_iso, write_envelope
 from ..scan import hints_text, mentions, scan
-from ..textnorm import amount_in_text, key
+from ..textnorm import amount_in_text, key, poss
 from ..verify import verify
 
 SPECIALIST = "bid_leveler"
@@ -316,7 +316,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
                     claims.append((f"{b['bid_id']}:{sid}", f"{name} includes '{sname}' in its bid" +
                                    (f" (priced {cov['price']:,.0f})" if cov.get("price") else "")))
             if b.get("total_receipt") and b["total_receipt"]["doc_id"] == did:
-                claims.append((f"{b['bid_id']}:total", f"{name}'s base bid total is {b['stated_total']:,.0f} and it covers the full scope"))
+                claims.append((f"{b['bid_id']}:total", f"{poss(name)} base bid total is {b['stated_total']:,.0f} and it covers the full scope"))
             if not claims:
                 continue
             res = skeptic_review(llm, docs[did], claims, docs,
@@ -596,12 +596,12 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         lines = [li for li in b["line_items"] if li.get("amount") is not None]
         sum_info = _arith(stated, lines)
         ft = Finding(id=f"F-{bid}-total", specialist=SPECIALIST, kind="total", subject=bid,
-                     claim=f"{name}'s stated total is {_m(stated)}." if stated is not None else f"{name}: no stated total found.",
+                     claim=f"{poss(name)} stated total is {_m(stated)}." if stated is not None else f"{name}: no stated total found.",
                      status="stated" if stated is not None else "missing", values={"stated_total": stated}, receipts=trec)
         if sk.get(f"{bid}:total"):
             ft.skeptic = sk[f"{bid}:total"]["state"]
         if stated is None:
-            h = holds.open(f"total:{bid}", "missing_evidence", f"We found no total on {name}'s bid. What is it?",
+            h = holds.open(f"total:{bid}", "missing_evidence", f"We found no total on {poss(name)} bid. What is it?",
                            options=["Use sum of lines", "Ask vendor (keep held)"], blocking=[ft.id, "recommendation"])
             ft.hold_point_id = h.id
         findings.append(finalize_finding(ft, 0.9, docs, holds, agreement=b.get("total_agree")))
@@ -610,16 +610,16 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         total_choice = holds.resolution(f"arith:{bid}")
         if sum_info["status"] == "mismatch":
             fa.status = "mismatch"
-            fa.claim = (f"{name}'s lines add to {_m(sum_info['lines_sum'])}; its stated total is {_m(stated)}. "
+            fa.claim = (f"{poss(name)} lines add to {_m(sum_info['lines_sum'])}; its stated total is {_m(stated)}. "
                         f"Off by {_m(abs(sum_info['difference']))}.")
             h = holds.open(f"arith:{bid}", "ambiguous_scope",
-                           f"{name}'s lines add to {_m(sum_info['lines_sum'])} but the bid says {_m(stated)}. Which number governs?",
+                           f"{poss(name)} lines add to {_m(sum_info['lines_sum'])} but the bid says {_m(stated)}. Which number governs?",
                            options=["Stated total governs", "Sum of lines governs", "Ask vendor (keep held)"],
                            blocking=[fa.id, "recommendation"], receipts=fa.receipts[:6])
             fa.hold_point_id = h.id
         elif sum_info["status"] == "ok":
             fa.status = "ok"
-            fa.claim = f"{name}'s lines add up to its stated total ({_m(stated)})."
+            fa.claim = f"{poss(name)} lines add up to its stated total ({_m(stated)})."
         else:
             fa.status = "not_checked"
             fa.claim = f"{name}: not enough priced lines to re-add ({sum_info.get('reason', '')})."
@@ -885,7 +885,7 @@ def _recommend(rows, matrix, scope, critical, holds: Holds, findings: list[Findi
     if need_by and top.get("lead_time"):
         arrive = as_of + timedelta(weeks=top["lead_time"]["high"])
         if arrive > need_by:
-            late = f"{top['vendor']}'s quoted lead time ({top['lead_time']['high']:g} weeks) lands {arrive.isoformat()}, after the {need_by.isoformat()} need-by date."
+            late = f"{poss(top['vendor'])} quoted lead time ({top['lead_time']['high']:g} weeks) lands {arrive.isoformat()}, after the {need_by.isoformat()} need-by date."
     # open (non-blocking) holds on the top bid go in the Before-you-sign box
     for h in holds.all():
         if h.status == "open" and any(b.startswith(f"F-{top['bid_id']}-") for b in h.blocking) and h.id not in {b[0] for b in blockers}:
@@ -969,6 +969,6 @@ def recompute(run_id: str) -> Envelope:
     env.outputs = write_leveler_outputs(env, run)
     m = env.metrics
     run.metrics = m
-    (run.dir / "envelope.json").write_text(env.model_dump_json(indent=1), encoding="utf-8")
+    write_envelope(run.dir, env)
     run.audit("recomputed", open_holds=len(env.open_holds()))
     return env

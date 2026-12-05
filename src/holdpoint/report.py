@@ -4,9 +4,10 @@ from __future__ import annotations
 from .models import Envelope
 
 
-def status_line(env: Envelope) -> str:
+def status_counts(env: Envelope) -> dict:
+    """Receipts, skeptic and hold counts. A chain counts its steps' findings: its own are hand-offs with no receipts."""
     findings = list(env.findings)
-    if env.specialist == "chain":  # count the steps' findings, not just the hand-offs
+    if env.specialist == "chain":
         from .run import load_envelope
 
         for rid in env.upstream:
@@ -15,11 +16,20 @@ def status_line(env: Envelope) -> str:
             except FileNotFoundError:
                 pass
     recs = [r for f in findings for r in f.receipts]
-    ok = sum(r.verified for r in recs)
-    obj = [f for f in findings if f.skeptic in ("objects", "objection_unproven")]
-    upheld = sum(f.skeptic == "objects" for f in obj)
-    return (f"Receipts {ok}/{len(recs)} verified. Skeptic objected to {len(obj)}, upheld {upheld}. "
-            f"{len(env.open_holds())} hold point{'s' if len(env.open_holds()) != 1 else ''} open.")
+    return {"receipts_verified": sum(r.verified for r in recs), "receipts": len(recs),
+            "skeptic_ran": any(f.skeptic != "not_run" for f in findings),
+            "skeptic_objected": sum(f.skeptic in ("objects", "objection_unproven") for f in findings),
+            "skeptic_upheld": sum(f.skeptic == "objects" for f in findings),
+            "open_holds": len(env.open_holds())}
+
+
+def status_line(env: Envelope) -> str:
+    c = status_counts(env)
+    rec = f"Receipts {c['receipts_verified']}/{c['receipts']} verified." if c["receipts"] else "Receipts: none."
+    sk = ("Skeptic: off." if not c["skeptic_ran"] else "Skeptic: no objections." if not c["skeptic_objected"]
+          else f"Skeptic objected to {c['skeptic_objected']}, upheld {c['skeptic_upheld']}.")
+    n = c["open_holds"]
+    return f"{rec} {sk} {n} hold point{'s' if n != 1 else ''} open."
 
 
 def text_report(env: Envelope) -> str:

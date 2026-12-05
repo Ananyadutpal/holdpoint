@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from ..config import ROOT, runs_dir
 from ..models import Document, LevelerRequest
-from ..report import status_line
+from ..report import status_counts, status_line
 from ..run import list_runs, load_envelope, new_run_id
 
 STATIC = Path(__file__).parent / "static"
@@ -53,7 +53,17 @@ def get_run(run_id: str):
     env = load_envelope(run_id)
     trap = json.loads((d / "trap.json").read_text(encoding="utf-8")) if (d / "trap.json").exists() else None
     resolutions = json.loads((d / "resolutions.json").read_text(encoding="utf-8")) if (d / "resolutions.json").exists() else {}
+    mp = d / "metrics.json"
+    metrics = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else json.loads(env.metrics.model_dump_json())
+    children = {}
+    if env.specialist == "chain":  # the Desk shows the leveling ledger and per-step holds on the chain's first screen
+        for rid in env.upstream:
+            try:
+                children[rid] = json.loads(load_envelope(rid).model_dump_json())
+            except FileNotFoundError:
+                pass
     return {"state": "done", "envelope": json.loads(env.model_dump_json()), "status_line": status_line(env),
+            "status": status_counts(env), "metrics": metrics, "children": children,
             "trap": trap, "revision": len(resolutions)}
 
 

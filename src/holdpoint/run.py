@@ -80,12 +80,18 @@ class Run:
     def finish(self, env: Envelope) -> Envelope:
         self.metrics.seconds = round(time.time() - self.t0, 2)
         env.metrics = self.metrics
-        (self.dir / "envelope.json").write_text(env.model_dump_json(indent=1), encoding="utf-8")
+        write_envelope(self.dir, env)
         self.progress["state"] = "done"
         self.step("done")
         self.audit("run_finished", findings=len(env.findings), hold_points=len(env.hold_points),
                    open_holds=len(env.open_holds()), seconds=self.metrics.seconds, calls=self.metrics.calls)
         return env
+
+
+def write_envelope(run_dir: Path, env: Envelope) -> None:
+    """envelope.json plus metrics.json (the Desk footer reads the latter)."""
+    (run_dir / "envelope.json").write_text(env.model_dump_json(indent=1), encoding="utf-8")
+    (run_dir / "metrics.json").write_text(env.metrics.model_dump_json(indent=1), encoding="utf-8")
 
 
 def load_envelope(run_id: str) -> Envelope:

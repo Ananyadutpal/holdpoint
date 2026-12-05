@@ -1,14 +1,24 @@
 /* The Desk. Vanilla JS, no build step. */
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (v) => (v === null || v === undefined || v === "" ? "" : "$" + Math.round(v).toLocaleString("en-US"));
-const range = (lo, hi) => (lo === hi ? money(lo) : `${money(lo)}&ndash;${money(hi)}`);
-const ST = { included: "incl", excluded: "EXCL", by_others: "BY OTHERS", allowance: "allow", not_mentioned: "silent", ambiguous: "unclear" };
+// Older runs were written before the generator learned these: "Systems's" -> "Systems'", "Bid Leveler:" -> "Bid leveling:"
+const fixPoss = (s) => String(s ?? "").replace(/\b(\w*s)['’]s\b/g, "$1'").replace(/^Bid Leveler:/, "Bid leveling:").replace(/^Delivery Risk/, "Delivery risk");
+const txt = (s) => esc(fixPoss(s));
+const money = (v) => (v === null || v === undefined || v === "" ? "—" : "$" + Math.round(v).toLocaleString("en-US"));
+const range = (lo, hi) => (lo === hi ? money(lo) : `${money(lo)}–<wbr>${money(hi)}`);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-let RUN = null; // {envelope, status_line, trap, revision}
+const NAMES = { bid_leveler: "Bid leveling", compliance: "Compliance", delivery_risk: "Delivery risk", chain: "Chain" };
+const PREFIX = { bid: "bid_leveler", com: "compliance", del: "delivery_risk", cha: "chain" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ST = { included: "included", excluded: "excluded", by_others: "by others", allowance: "allowance", not_mentioned: "not mentioned", ambiguous: "unclear" };
+
+let RUN = null; // {envelope, status, metrics, children, trap, revision}
 let RUN_ID = null;
-let FIND = {}; // finding id -> finding
+let FIND = {}; // finding id -> finding (own and, for a chain, its steps')
 let HOLDS = {};
+let CHILD = {}; // specialist -> child envelope (chain only)
+let VENDORS = {}; // bid id -> vendor
 let SEL = null;
 
 async function api(path, opts) {
@@ -23,25 +33,30 @@ function toast(msg, ms = 3200) {
   clearTimeout(t._h);
   t._h = setTimeout(() => (t.style.display = "none"), ms);
 }
+function runLabel(id) {
+  const m = /^([a-z]{3})-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(id || "");
+  if (!m) return id;
+  return `${NAMES[PREFIX[m[1]]] || m[1]}, ${+m[4]} ${MONTHS[+m[3] - 1]} ${m[5]}:${m[6]}`;
+}
 
 /* ------------------------------------------------------------ runs */
 async function refreshRuns(select) {
-  const runs = await api("/api/runs");
+  const runs = (await api("/api/runs")).filter((r) => !r.run_id.startsWith("_")).sort((a, b) => b.run_id.slice(4).localeCompare(a.run_id.slice(4)));
   const sel = $("#runsel");
-  sel.innerHTML = '<option value="">choose a run</option>' + runs.filter((r) => !r.run_id.startsWith("_"))
-    .map((r) => `<option value="${esc(r.run_id)}">${esc(r.run_id)}${r.open_holds !== undefined ? ` · ${r.open_holds} held` : ""}</option>`).join("");
+  sel.innerHTML = '<option value="">Choose a run</option>' + runs.map((r) =>
+    `<option value="${esc(r.run_id)}" title="${esc(r.run_id)}">${esc(runLabel(r.run_id))}${r.open_holds ? ` · ${r.open_holds} held` : ""}</option>`).join("");
   if (select) sel.value = select;
+  sel.title = sel.value || "";
 }
-$("#runsel").onchange = (e) => e.target.value && loadRun(e.target.value);
+$("#runsel").onchange = (e) => { e.target.title = e.target.value; if (e.target.value) loadRun(e.target.value); };
 
 async function loadRun(id, quiet) {
   RUN_ID = id;
   const data = await api(`/api/runs/${id}`);
   if (data.state !== "done") return waitFor(id, data);
   RUN = data;
-  FIND = Object.fromEntries(data.envelope.findings.map((f) => [f.id, f]));
-  HOLDS = Object.fromEntries(data.envelope.hold_points.map((h) => [h.id, h]));
   history.replaceState(null, "", "#" + id);
+  closeSource();
   render();
   if (!quiet) refreshRuns(id);
 }
@@ -52,8 +67,8 @@ async function waitFor(id, first) {
   while (d.state === "running") {
     const p = d.progress || {};
     const pct = p.total ? Math.round((100 * p.done) / p.total) : 8;
-    led.innerHTML = `<div class="progress">Run ${esc(id)}<br>${esc(p.step || "starting")}…<div class="bar"><i style="width:${pct}%"></i></div>
-      <p class="muted" style="font-family:var(--serif);font-style:italic">Free-tier rate limits apply. We wait rather than guess.</p></div>`;
+    led.innerHTML = `<div class="progress"><span title="${esc(id)}">${esc(runLabel(id))}</span>: ${esc(p.step || "starting")}…<div class="bar"><i style="width:${pct}%"></i></div>
+      <span class="muted">Free-tier rate limits apply. It waits rather than guesses.</span></div>`;
     await new Promise((r) => setTimeout(r, 1500));
     d = await api(`/api/runs/${id}`);
   }
@@ -67,212 +82,334 @@ async function waitFor(id, first) {
 /* ------------------------------------------------------------ render */
 function render() {
   const env = RUN.envelope;
-  renderStatus(env);
+  const kids = Object.values(RUN.children || {});
+  CHILD = Object.fromEntries(kids.map((e) => [e.specialist, e]));
+  FIND = {};
+  for (const e of [...kids, env]) for (const f of e.findings) FIND[f.id] = f;
+  HOLDS = Object.fromEntries(env.hold_points.map((h) => [h.id, h]));
+  const lev = env.specialist === "bid_leveler" ? env : CHILD.bid_leveler;
+  VENDORS = Object.fromEntries(((lev && lev.result.bids) || []).map((b) => [b.bid_id, b.vendor]));
+
+  renderStatus();
   renderTray(env);
-  renderFoot(env);
-  $("#tbrun").textContent = env.run_id;
+  renderFoot();
   $("#tbrev").textContent = String.fromCharCode(65 + Math.min(25, RUN.revision || 0));
-  const led = $("#ledger");
+
   let html = trapBanner();
   if (env.specialist === "bid_leveler") html += renderLeveler(env);
   else if (env.specialist === "compliance") html += renderCompliance(env);
   else if (env.specialist === "delivery_risk") html += renderDelivery(env);
   else if (env.specialist === "chain") html += renderChain(env);
-  else html += renderGeneric(env.findings);
+  else html += holdsBox(env) + renderRows(env.findings);
   if (env.skipped && env.skipped.length)
-    html += `<div class="section"><h3>Not read <small>we say so instead of guessing</small></h3><ul class="claim">${env.skipped.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
-  html += `<div class="detail" id="detail" hidden></div>`;
+    html += `<div class="section"><h2>Not read <small>said instead of guessed</small></h2><table class="lt"><tbody>${env.skipped.map((s) => `<tr><td>${txt(s)}</td></tr>`).join("")}</tbody></table></div>`;
+  const led = $("#ledger");
   led.innerHTML = html;
   bind(led);
-  if (SEL && FIND[SEL]) showDetail(SEL);
-  renderDrawer();
 }
 
-function renderStatus(env) {
-  const recs = env.findings.flatMap((f) => f.receipts);
-  const ok = recs.filter((r) => r.verified).length;
-  const obj = env.findings.filter((f) => f.skeptic === "objects" || f.skeptic === "objection_unproven");
-  const up = env.findings.filter((f) => f.skeptic === "objects").length;
-  const open = env.hold_points.filter((h) => h.status === "open").length;
-  $("#status").innerHTML = `<span>Receipts <b>${ok}/${recs.length}</b> verified.</span>
-    <span>Skeptic objected to <b>${obj.length}</b>, upheld <b>${up}</b>.</span>
-    <button class="holdlink ${open ? "" : "zero"}" id="holdbtn">${open ? `${open} hold point${open > 1 ? "s" : ""} open` : "No hold points. Suspicious, but fine."}</button>
-    <span class="muted">${esc(env.specialist.replace("_", " "))} · ${esc(env.status)}</span>`;
-  $("#holdbtn").onclick = () => $("#drawer").classList.toggle("open");
+function renderStatus() {
+  const s = RUN.status || {};
+  const env = RUN.envelope;
+  const parts = [];
+  parts.push(s.receipts
+    ? `<span class="sc ${s.receipts_verified === s.receipts ? "ok" : ""}" title="Receipts whose quote was found in the source">Receipts <b>${s.receipts_verified}/${s.receipts}</b> verified</span>`
+    : `<span class="sc">Receipts: none</span>`);
+  parts.push(!s.skeptic_ran
+    ? `<span class="sc" title="The skeptic pass did not run on this run's findings">Skeptic: off</span>`
+    : !s.skeptic_objected ? `<span class="sc">Skeptic: no objections</span>`
+    : `<span class="sc ${s.skeptic_upheld ? "sk" : ""}">Skeptic objected <b>${s.skeptic_objected}</b> · upheld <b>${s.skeptic_upheld}</b></span>`);
+  const n = s.open_holds ?? env.hold_points.filter((h) => h.status === "open").length;
+  parts.push(n ? `<button class="sc hold" id="holdbtn" type="button">${plural(n, "hold point")} open</button>` : `<span class="sc ok">No hold points open</span>`);
+  parts.push(`<span class="sc dim">${esc(NAMES[env.specialist] || env.specialist)} · ${esc(env.status)}</span>`);
+  $("#status").innerHTML = parts.join("");
+  if ($("#holdbtn")) $("#holdbtn").onclick = () => $("#holds")?.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 function renderTray(env) {
-  $("#inputs").innerHTML = `<h3>Inputs</h3>` + env.inputs.map((i) => {
-    const warn = i.untranscribed_pages.length ? `<span class="warn"> scan p.${i.untranscribed_pages.join(",")} unread</span>`
-      : i.vision_pages.length ? `<span class="warn"> p.${i.vision_pages.join(",")} by vision</span>` : "";
-    return `<button class="file" data-doc="${esc(i.doc_id)}"><span class="fileicon"></span>${esc(i.filename)}<span class="role">${esc(i.role)}</span><br><span class="muted">${i.pages} p · ${esc(i.kind)}</span>${warn}</button>`;
-  }).join("");
-  const outs = Object.entries(env.outputs || {});
-  $("#outputs").innerHTML = outs.length ? `<h3>Outputs</h3>` + outs.map(([k, v]) => {
-    const segs = v.split(/[\\/]/), name = segs.pop(), rid = segs.length >= 2 ? segs[segs.length - 2] : env.run_id;
-    return `<a class="file" href="/api/runs/${rid}/file/${encodeURIComponent(name)}" target="_blank">${esc(k.replace(/_/g, " "))}<span class="role">${esc(name.split(".").pop())}</span></a>`;
+  $("#inputs").innerHTML = env.inputs.length ? `<h2>Inputs</h2>` + env.inputs.map((i) => {
+    const warn = i.untranscribed_pages.length ? ` · <span class="warn">p.${i.untranscribed_pages.join(",")} unread</span>`
+      : i.vision_pages.length ? ` · <span class="warn">p.${i.vision_pages.join(",")} by vision</span>` : "";
+    return `<button class="file" type="button" data-doc="${esc(i.doc_id)}" title="${esc(i.filename)}"><span class="fn">${esc(i.filename)}</span><span class="role">${esc(i.role)}</span><span class="meta">${plural(i.pages, "page")} · ${esc(i.kind)}${warn}</span></button>`;
   }).join("") : "";
-  $("#trap").hidden = $("#trapnote").hidden = env.specialist !== "bid_leveler" || !env.result.bids;
-  bind($("#inputs"));
+  const outs = Object.entries(env.outputs || {});
+  $("#outputs").innerHTML = outs.length ? `<h2>Outputs</h2>` + outs.map(([k, v]) => {
+    const segs = v.split(/[\\/]/), name = segs.pop(), rid = segs.length >= 2 ? segs[segs.length - 2] : env.run_id;
+    const label = k.replace(/_(html|md|xlsx|csv|json)$/, "").replace(/_/g, " ");
+    return `<a class="file" href="/api/runs/${esc(rid)}/file/${encodeURIComponent(name)}" target="_blank" rel="noopener" title="${esc(name)}"><span class="fn">${esc(label.charAt(0).toUpperCase() + label.slice(1))}</span><span class="role">${esc(name.split(".").pop())}</span></a>`;
+  }).join("") : "";
+  $("#trapbox").hidden = env.specialist !== "bid_leveler" || !env.result.bids;
+  bind($("#tray"));
 }
 
-function renderFoot(env) {
-  const m = env.metrics;
-  $("#foot").innerHTML = `<span>Models <b>${esc(m.models.join(", ") || "none")}</b></span>
-    <span><b>${m.calls}</b> calls (+${m.cache_hits} cached, ${m.retries} retries, ${m.failovers} failovers)</span>
-    <span><b>${m.tokens_in.toLocaleString()}</b> tok in / <b>${m.tokens_out.toLocaleString()}</b> out</span>
-    <span>paid <b>$${m.cost_usd.toFixed(2)}</b></span><span><b>${m.seconds.toFixed(0)}</b> s</span>
-    <span title="${esc(m.list_price_reference_note)}">list-price reference $${m.list_price_reference_usd.toFixed(4)} (not paid)</span>`;
+function renderFoot() {
+  const m = RUN.metrics || RUN.envelope.metrics;
+  const k = (n) => (n / 1000).toFixed(1) + "k";
+  const models = (m.models || []).map((x) => x.replace(/^[a-z0-9_-]+:/i, "")).join(", ") || "no model";
+  const ref = m.list_price_reference_usd || 0;
+  const refTxt = ref < 0.1 ? ref.toFixed(3) : ref.toFixed(2);
+  $("#metrics").innerHTML = `${esc(models)} · ${plural(m.calls, "call")} · ${k(m.tokens_in)} in / ${k(m.tokens_out)} out · ${Math.round(m.seconds)} s · $${(m.cost_usd || 0).toFixed(2)} paid (about $${refTxt} at list price, reference only)`;
+  $("#metrics").title = m.list_price_reference_note || "";
 }
 
+/* ---------- small pieces */
 function chips(receipts) {
   return (receipts || []).map((r) => {
     const loc = r.page_or_row.includes("!") ? r.page_or_row : "p." + r.page_or_row;
-    const title = `${r.doc_id} ${loc}${r.verified ? " · verified " + r.match_score : " · NOT VERIFIED"}${r.note ? " · " + r.note : ""}\n“${r.quote}”`;
-    return `<span class="chip ${r.verified ? "" : "bad"}" data-doc="${esc(r.doc_id)}" data-loc="${esc(r.page_or_row)}" data-q="${esc(r.quote)}" title="${esc(title)}">${esc(r.doc_id.slice(0, 16))} ${esc(loc)}</span>`;
+    const title = `${r.doc_id} ${loc}${r.verified ? " · verified " + r.match_score : " · not verified"}${r.note ? " · " + r.note : ""}\n“${r.quote}”`;
+    return `<button type="button" class="chip ${r.verified ? "" : "bad"}" data-doc="${esc(r.doc_id)}" data-loc="${esc(r.page_or_row)}" data-q="${esc(r.quote)}" title="${esc(title)}">${esc(r.doc_id)} ${esc(loc)}</button>`;
   }).join("");
 }
 function stamps(f) {
   let s = "";
-  if (f.hold_point_id && HOLDS[f.hold_point_id]?.status === "open") s += ` <span class="stamp h" data-hold="${f.hold_point_id}">Hold point</span>`;
-  if (f.skeptic === "objects") s += ` <span class="stamp s">Skeptic objects</span>`;
+  if (f.hold_point_id && HOLDS[f.hold_point_id]?.status === "open") s += ` <button type="button" class="stamp hold" data-hold="${esc(f.hold_point_id)}">Hold point</button>`;
+  if (f.skeptic === "objects") s += ` <span class="stamp sk">Skeptic objects</span>`;
   return s;
 }
 function conf(f) {
-  return `<span class="conf ${f.confidence < 0.75 ? "low" : ""}" title="${esc(JSON.stringify(f.confidence_parts))}">${f.confidence.toFixed(2)}</span>`;
+  return `<span class="conf ${f.confidence < 0.75 ? "low" : ""}" title="${esc(Object.entries(f.confidence_parts || {}).map(([a, b]) => a + " " + b).join(" · "))}">${f.confidence.toFixed(2)}</span>`;
 }
+function fact(k, v, cls = "", title = "") {
+  return `<div class="fact"${title ? ` title="${esc(title)}"` : ""}><span class="k">${k}</span><span class="v ${cls}">${v}</span></div>`;
+}
+function decision(stamp, sentence, facts, extra = "") {
+  return `<section class="decision"><div class="verdict">${stamp}<h1>${sentence}</h1></div>${facts.length || extra ? `<div class="facts">${facts.join("")}${extra}</div>` : ""}</section>`;
+}
+const HOLD_STAMP = '<button type="button" class="stamp hold big" data-hold="">Hold</button>';
+const OK_STAMP = (w = "Verified") => `<span class="stamp ok big">${w}</span>`;
 
 function trapBanner() {
   const t = RUN.trap;
   if (!t) return "";
-  if (!t.result) return `<div class="trapbanner"><span class="stamp r big">Trap planted</span><span>${esc(t.trap.description)} Checking…</span></div>`;
+  if (!t.result) return `<div class="trapbanner"><span class="stamp">Trap planted</span><span>${txt(t.trap.description)} Checking…</span></div>`;
   const ok = t.result.caught;
-  return `<div class="trapbanner ${ok ? "caught" : ""}"><span class="stamp big ${ok ? "v" : "r"}">${ok ? "Caught" : "Missed"}</span>
-    <span>${esc(t.trap.description)}<br><span class="muted" style="font-size:14px">${esc(t.result.why)}. ${ok ? "" : "That one got past us. It goes in the scorecard."}</span></span></div>`;
+  return `<div class="trapbanner">${ok ? '<span class="stamp ok">Caught</span>' : '<span class="stamp hold">Missed</span>'}
+    <span>${txt(t.trap.description)}<br><span class="muted">${txt(t.result.why)}.${ok ? "" : " That one got past. It goes in the scorecard."}</span></span></div>`;
 }
 
-/* ---------- leveler */
-function renderLeveler(env) {
-  const R = env.result;
-  if (!R.bids || !R.bids.length) return renderGeneric(env.findings);
-  const rec = R.recommendation || {};
-  let h = `<div class="award"><div>`;
-  if (rec.status === "recommended" || rec.status === "chosen_by_human") {
-    h += `<div class="lbl muted" style="font-size:13px">Award recommendation</div><h2>${esc(rec.vendor)} <span class="stamp v big">${rec.status === "recommended" ? "Verified" : "Chosen by you"}</span></h2>`;
+/* ---------- leveling: decision strip + ledger */
+function levDecision(lev, openN, extra) {
+  const R = lev.result, rec = R.recommendation || {};
+  const bid = R.bids.find((b) => b.bid_id === rec.bid_id) || R.bids.find((b) => b.vendor === rec.vendor);
+  const chosen = rec.status === "recommended" || rec.status === "chosen_by_human";
+  const todo = openN ? ` ${plural(openN, "hold point")} to clear before you sign.` : " Nothing open.";
+  let stamp, sentence;
+  if (chosen) {
+    stamp = OK_STAMP(rec.status === "recommended" ? "Verified" : "Chosen by you");
+    sentence = `Recommended: ${txt(rec.vendor)}.${openN ? todo : ""}`;
   } else {
-    h += `<div class="lbl muted" style="font-size:13px">Award recommendation</div><h2>Not yet. <span class="stamp h big" data-hold="${esc(rec.hold_point_id || "")}">Hold point</span></h2>`;
-    if (rec.vendor) h += `<p style="margin:0 0 6px;font-size:15px">Provisional low bidder: <b>${esc(rec.vendor)}</b>. We won't recommend it until these are answered:</p>`;
+    stamp = HOLD_STAMP;
+    sentence = rec.vendor ? `Provisional pick: ${txt(rec.vendor)}.${todo}` : `No pick yet.${todo}`;
   }
-  h += `<ul>${(rec.reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
-  const bys = (env.hold_points.filter((x) => x.status === "open").map((x) => [x.id, x.question_for_human])).concat((rec.before_you_sign || []).filter((x) => !env.hold_points.some((hp) => hp.question_for_human === x)).map((x) => ["", x]));
-  h += `<div class="bys"><h3>Before you sign</h3>${bys.length ? `<ol>${bys.slice(0, 8).map(([id, q]) => `<li>${id ? `<span class="mono" style="font-size:11px">${id}</span> ` : ""}${esc(q.length > 150 ? q.slice(0, 147) + "…" : q)}</li>`).join("")}</ol>${bys.length > 8 ? `<p class="muted" style="margin:4px 0 0">+${bys.length - 8} more in the drawer.</p>` : ""}` : "<p>Nothing open.</p>"}</div></div>`;
+  const facts = [];
+  if (bid) {
+    const mism = bid.arith === "mismatch";
+    facts.push(fact("Vendor", txt(bid.vendor), "name"));
+    facts.push(fact("Stated total", money(bid.stated_total)));
+    facts.push(fact("Sum of lines", money(bid.lines_sum) + (mism ? " ≠" : ""), mism ? "flag" : "", "Added up in Python from the bid's own lines"));
+    facts.push(fact("Leveled", range(bid.leveled_low, bid.leveled_high)));
+    const lt = rec.lead_time || bid.lead_time;
+    if (lt) facts.push(fact("Delivery", lt.low === lt.high ? `${lt.low} wk` : `${lt.low}–${lt.high} wk`));
+    const mine = lev.findings.filter((f) => f.subject === bid.bid_id || String(f.subject).startsWith(bid.bid_id + ":"));
+    if (mine.length) {
+      const low = Math.min(...mine.map((f) => f.confidence));
+      facts.push(fact("Confidence", low.toFixed(2), low < 0.75 ? "flag" : "", `Lowest of the ${mine.length} findings on this bid`));
+    }
+  }
+  return decision(stamp, sentence, facts, extra);
+}
 
-  // matrix
-  const bids = R.bids;
-  h += `<table class="ledger-t"><thead><tr><th></th><th>Scope item</th>${bids.map((b) => `<th class="num">${esc(b.vendor)}<br><span class="muted mono" style="font-size:10px;text-transform:none;letter-spacing:0">${esc(b.bid_id)}${b.rank ? " · rank " + b.rank : ""}</span></th>`).join("")}</tr></thead><tbody>`;
+function cellHtml(m, f) {
+  let main, st = "";
+  if (m.status === "included" && m.price && m.priced_as !== "option") main = money(m.price);
+  else if (m.priced_as === "option" && m.price) { main = ST[m.status] || m.status; st = `option ${money(m.price)}`; }
+  else if (m.status === "included") main = m.priced_as === "lump" ? "in lump sum" : "included";
+  else main = ST[m.status] || m.status;
+  const held = f.hold_point_id && HOLDS[f.hold_point_id]?.status === "open" ? '<span class="tag held">held</span>' : "";
+  const ruled = m.effective && m.effective !== m.status ? `<span class="ruled">ruled: ${esc(ST[m.effective] || m.effective)}</span>` : "";
+  return `${main}${held}${st ? `<span class="st">${st}</span>` : ""}${ruled}`;
+}
+
+function levLedger(lev) {
+  const R = lev.result, bids = R.bids;
+  let h = `<table class="lt ledger-t"><thead><tr><th>#</th><th>Scope item</th>${bids.map((b) => `<th class="vend">${txt(b.vendor)}<span class="sub">${esc(b.bid_id)}${b.rank ? " · rank " + b.rank : ""}</span></th>`).join("")}</tr></thead><tbody>`;
   for (const s of R.scope) {
-    h += `<tr><td class="sid">${esc(s.id)}</td><td class="item">${esc(s.name)}${s.critical ? '<span class="crit">critical</span>' : ""}</td>`;
+    h += `<tr><td class="sid">${esc(s.id)}</td><td class="item">${txt(s.name)}${s.critical ? '<span class="crit">critical</span>' : ""}</td>`;
     for (const b of bids) {
       const m = R.matrix[b.bid_id][s.id];
       const f = FIND[m.finding_id] || {};
-      let txt;
-      if (m.status === "included" && m.price && m.priced_as !== "option") txt = money(m.price);
-      else if (m.priced_as === "option" && m.price) txt = `${ST[m.status]} <span class="tag">opt ${money(m.price)}</span>`;
-      else if (m.status === "included") txt = m.priced_as === "lump" ? "in lump" : "incl";
-      else txt = ST[m.status] || m.status;
-      const held = f.hold_point_id && HOLDS[f.hold_point_id]?.status === "open" ? '<span class="tag" style="color:#8a6400">held</span>' : "";
-      const ruled = m.effective && m.effective !== m.status ? `<span class="ruled">ruled: ${esc(m.effective)}</span>` : "";
-      h += `<td class="cell num ${m.status}" data-f="${esc(m.finding_id)}">${txt}${held}${ruled}</td>`;
+      h += `<td class="cell ${esc(m.status)}" tabindex="0" data-f="${esc(m.finding_id)}" title="${esc(fixPoss(f.claim || ""))}">${cellHtml(m, f)}</td>`;
     }
     h += `</tr>`;
   }
-  const row = (label, fn, cls = "") => `<tr class="sum ${cls}"><td></td><td class="lbl" style="font-size:13px">${label}</td>${bids.map((b) => `<td class="num">${fn(b)}</td>`).join("")}</tr>`;
-  h += row("Stated total", (b) => {
-    const f = FIND[`F-${b.bid_id}-total`];
-    return `<span class="cell" data-f="F-${b.bid_id}-total" style="cursor:pointer">${money(b.stated_total)}</span>`;
-  });
-  h += row("Sum of lines (Python)", (b) => {
-    const bad = b.arith === "mismatch";
-    return `<span data-f="F-${b.bid_id}-arith" style="cursor:pointer;${bad ? "color:var(--red);font-weight:700" : ""}">${money(b.lines_sum)}${bad ? ' <span class="tag">≠</span>' : ""}</span>`;
-  });
-  h += row("Leveled", (b) => `<span data-f="F-${b.bid_id}-leveled" style="cursor:pointer">${range(b.leveled_low, b.leveled_high)}</span>`, "lev");
-  h += row("Unpriced gaps", (b) => (b.unpriced_gaps && b.unpriced_gaps.length ? `<span style="color:var(--red)">${b.unpriced_gaps.join(", ")}</span>` : "0"));
+  const row = (label, fn, cls = "") => `<tr class="sum ${cls}"><td></td><td class="k">${label}</td>${bids.map((b) => `<td class="num">${fn(b)}</td>`).join("")}</tr>`;
+  const link = (id, inner) => `<span data-f="${esc(id)}" tabindex="0" style="cursor:pointer">${inner}</span>`;
+  h += row("Stated total", (b) => link(`F-${b.bid_id}-total`, money(b.stated_total)), "first");
+  h += row("Sum of lines", (b) => link(`F-${b.bid_id}-arith`, b.arith === "mismatch" ? `<span class="flag">${money(b.lines_sum)} ≠</span>` : money(b.lines_sum)));
+  h += row("Leveled", (b) => link(`F-${b.bid_id}-leveled`, range(b.leveled_low, b.leveled_high)), "lev");
+  h += row("Unpriced gaps", (b) => (b.unpriced_gaps && b.unpriced_gaps.length ? `<span class="flag">${esc(b.unpriced_gaps.join(", "))}</span>` : "0"));
   h += row("Lead time", (b) => (b.lead_time ? (b.lead_time.low === b.lead_time.high ? `${b.lead_time.low} wk` : `${b.lead_time.low}–${b.lead_time.high} wk`) : "—"));
-  h += `</tbody></table>`;
+  return h + `</tbody></table>`;
+}
 
-  // conditions & fine print
+function renderRows(findings, title, sub = "", ids = true) {
+  if (!findings.length) return "";
+  const vend = (f) => VENDORS[String(f.subject).split(":")[0]] || f.values?.vendor || "";
+  return `<div class="section">${title ? `<h2>${esc(title)}${sub ? ` <small>${esc(sub)}</small>` : ""}</h2>` : ""}<table class="lt"><tbody>${findings.map((f) =>
+    `<tr data-f="${esc(f.id)}">${ids ? `<td class="sid">${esc(f.id.replace(/^F-/, ""))}</td>` : ""}<td class="claim">${txt(f.claim)}${stamps(f)}</td><td>${chips(f.receipts)}</td><td class="num">${conf(f)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function renderLeveler(env) {
+  if (!env.result.bids || !env.result.bids.length) return holdsBox(env) + renderRows(env.findings, "Findings");
+  const openN = env.hold_points.filter((x) => x.status === "open").length;
   const conds = env.findings.filter((f) => ["condition", "lead_time", "arithmetic", "vendor"].includes(f.kind));
-  const vend = Object.fromEntries(bids.map((b) => [b.bid_id, b.vendor]));
-  h += `<div class="section"><h3>Conditions and fine print <small>validity, payment, escalation, freight, warranty, LDs, taxes, anything buried</small></h3>
-    <table class="ledger-t"><thead><tr><th>Bidder</th><th>Type</th><th>What it says</th><th>Source</th><th class="num">Conf.</th></tr></thead><tbody>
-    ${conds.map((f) => `<tr data-f="${esc(f.id)}"><td class="mono" style="font-size:12px">${esc(vend[f.subject] || f.subject)}</td><td class="lbl" style="font-size:12px">${esc((f.values.type || f.kind).replace(/_/g, " "))}</td>
-      <td class="claim">${esc(f.claim)}${f.values.flag ? ' <span class="tag" style="color:var(--red)">flag</span>' : ""}${stamps(f)}</td><td>${chips(f.receipts)}</td><td class="num">${conf(f)}</td></tr>`).join("")}
-    </tbody></table></div>`;
-  return h;
+  return levDecision(env, openN) + levLedger(env) + holdsBox(env) +
+    renderRows(conds, "Conditions and fine print", "validity, payment, escalation, freight, warranty, taxes");
 }
 
 /* ---------- compliance */
 function renderCompliance(env) {
   const S = env.result.summary || {};
-  let h = `<div class="award"><div><div class="lbl muted" style="font-size:13px">Submittal review${env.result.vendor ? " · " + esc(env.result.vendor) : ""}</div>
-    <h2>${S.deviates || 0} deviate · ${S.missing || 0} missing · ${S.unclear || 0} unclear</h2><p style="margin:0">${S.complies || 0} of ${S.requirements || 0} requirements comply, each with a spec receipt and a submittal receipt.</p></div>
-    <div class="bys"><h3>Before you approve</h3><ol>${env.hold_points.filter((x) => x.status === "open").slice(0, 8).map((x) => `<li>${esc(x.question_for_human)}</li>`).join("") || "<li>Nothing open.</li>"}</ol></div></div>`;
+  const openN = env.hold_points.filter((x) => x.status === "open").length;
+  const who = env.result.vendor ? `${txt(env.result.vendor)} submittal` : "Submittal";
+  const sentence = `${who}: ${S.complies || 0} of ${S.requirements || 0} requirements comply.${openN ? ` ${plural(openN, "hold point")} to clear before you approve.` : ""}`;
+  const facts = [fact("Complies", S.complies || 0), fact("Deviates", S.deviates || 0, S.deviates ? "flag" : ""), fact("Missing", S.missing || 0, S.missing ? "flag" : ""), fact("Unclear", S.unclear || 0)];
+  let h = decision(openN ? HOLD_STAMP : OK_STAMP(), sentence, facts);
   const reqs = env.findings.filter((f) => f.kind === "requirement");
-  h += `<table class="ledger-t"><thead><tr><th>Clause</th><th>Requirement</th><th>Status</th><th>Spec</th><th>Submittal</th><th class="num">Conf.</th></tr></thead><tbody>`;
+  h += `<table class="lt fixed"><colgroup><col style="width:64px"><col><col style="width:96px"><col style="width:21%"><col style="width:21%"><col style="width:56px"></colgroup><thead><tr><th>Clause</th><th>Requirement</th><th>Status</th><th>Spec</th><th>Submittal</th><th class="num">Conf.</th></tr></thead><tbody>`;
   for (const f of reqs) {
     const cls = { complies: "included", deviates: "excluded", missing: "not_mentioned", unclear: "ambiguous" }[f.status] || "";
     const spec = f.receipts.filter((r) => r.doc_id === f.values.spec_doc);
     const sub = f.receipts.filter((r) => r.doc_id !== f.values.spec_doc);
-    const nums = f.values.compare ? `<br><span class="mono muted" style="font-size:11px">${esc(f.values.compare)}</span>` : "";
-    h += `<tr data-f="${esc(f.id)}"><td class="sid">${esc(f.values.clause || "")}</td><td class="claim">${esc(f.claim)}${nums}${stamps(f)}</td>
-      <td class="cell ${cls}">${esc(f.status)}</td><td>${chips(spec)}</td><td>${chips(sub) || '<span class="muted mono" style="font-size:11px">nothing found</span>'}</td><td class="num">${conf(f)}</td></tr>`;
+    const nums = f.values.compare ? `<br><span class="mono muted" style="font-size:12px">${esc(f.values.compare)}</span>` : "";
+    h += `<tr data-f="${esc(f.id)}"><td class="sid">${esc(f.values.clause || "")}</td><td class="claim">${txt(f.claim)}${nums}${stamps(f)}</td>
+      <td class="cell ${cls}" style="text-align:left">${esc(f.status)}</td><td>${chips(spec)}</td><td>${chips(sub) || '<span class="muted mono" style="font-size:12px">nothing found</span>'}</td><td class="num">${conf(f)}</td></tr>`;
   }
-  return h + `</tbody></table>` + renderGeneric(env.findings.filter((f) => f.kind !== "requirement"), "Other findings");
+  return h + `</tbody></table>` + holdsBox(env, "Before you approve") + renderRows(env.findings.filter((f) => f.kind !== "requirement"), "Other findings");
 }
 
 /* ---------- delivery */
 function renderDelivery(env) {
   const risks = env.findings.filter((f) => f.kind === "delivery_risk");
   const maps = env.findings.filter((f) => f.kind === "column_map");
-  let h = `<div class="award"><div><div class="lbl muted" style="font-size:13px">Delivery risk · as of ${esc(env.result.as_of_date || "")}</div>
-    <h2>${risks.filter((f) => f.status === "late").length} late · ${risks.filter((f) => f.status === "at_risk").length} at risk</h2>
-    <p style="margin:0;font-size:15px">Buffer = need-by date − promised date − transit. Ranges, because transit and resubmittal times are assumptions: ${esc((env.result.assumptions || []).map((a) => `${a.name} ${a.low}–${a.high} ${a.unit}`).join("; "))} (assumption, not data).</p></div>
-    <div class="bys"><h3>Hold points</h3><ol>${env.hold_points.filter((x) => x.status === "open").slice(0, 6).map((x) => `<li>${esc(x.question_for_human)}</li>`).join("") || "<li>Nothing open.</li>"}</ol></div></div>`;
-  h += `<table class="ledger-t"><thead><tr><th>#</th><th>Item</th><th>Need by</th><th>Arrives</th><th class="num">Buffer (days)</th><th>Why it ranks here</th><th>Rows</th></tr></thead><tbody>`;
+  const late = risks.filter((f) => f.status === "late").length, atRisk = risks.filter((f) => f.status === "at_risk").length;
+  const openN = env.hold_points.filter((x) => x.status === "open").length;
+  const sentence = `${late} late and ${atRisk} at risk of ${plural(risks.length, "item")}, as of ${esc(env.result.as_of_date || "today")}.`;
+  const facts = (env.result.assumptions || []).map((a) => fact(esc(a.name), `${a.low}–${a.high} ${esc(a.unit)}`, "", "Assumption, not data"));
+  let h = decision(openN || late || atRisk ? HOLD_STAMP : OK_STAMP(), sentence, facts);
+  h += `<table class="lt"><thead><tr><th>#</th><th>Item</th><th>Need by</th><th>Arrives</th><th class="num">Buffer (days)</th><th>Why it ranks here</th><th>Rows</th></tr></thead><tbody>`;
   risks.forEach((f, i) => {
     const v = f.values;
-    const cls = f.status === "late" ? "excluded" : f.status === "at_risk" ? "ambiguous" : "included";
-    h += `<tr data-f="${esc(f.id)}"><td class="sid">${i + 1}</td><td class="claim"><b>${esc(v.item || f.subject)}</b><br><span class="muted" style="font-size:13px">${esc(v.vendor || "")} ${esc(v.po || "")}</span>${stamps(f)}</td>
+    const cls = f.status === "late" || f.status === "at_risk" ? "excluded" : "included";
+    h += `<tr data-f="${esc(f.id)}"><td class="sid">${i + 1}</td><td class="claim"><b>${txt(v.item || f.subject)}</b><br><span class="muted" style="font-size:13px">${txt(v.vendor || "")} ${esc(v.po || "")}</span>${stamps(f)}</td>
       <td class="mono" style="font-size:12px">${esc(v.need_by || "")}</td><td class="mono" style="font-size:12px">${esc(v.arrive_best || "")}<br>${esc(v.arrive_worst || "")}</td>
-      <td class="cell num ${cls}">${v.buffer_best ?? ""} to ${v.buffer_worst ?? ""}</td><td style="font-size:14px">${esc((v.reasons || []).join(" "))}${v.action ? `<br><i>${esc(v.action)}</i>` : ""}</td><td>${chips(f.receipts)}</td></tr>`;
+      <td class="cell ${cls}">${v.buffer_best ?? ""} to ${v.buffer_worst ?? ""}<span class="st">${esc(String(f.status).replace(/_/g, " "))}</span></td><td style="font-size:14px">${txt((v.reasons || []).join(" "))}${v.action ? `<br><i>${txt(v.action)}</i>` : ""}</td><td>${chips(f.receipts)}</td></tr>`;
   });
-  h += `</tbody></table>`;
-  if (maps.length)
-    h += `<div class="section"><h3>Column mapping <small>your headers → our fields, with confidence</small></h3><table class="ledger-t"><tbody>${maps.map((f) => `<tr data-f="${esc(f.id)}"><td class="claim">${esc(f.claim)}${stamps(f)}</td><td class="num">${conf(f)}</td></tr>`).join("")}</tbody></table></div>`;
+  h += `</tbody></table>` + holdsBox(env);
+  if (maps.length) h += renderRows(maps, "Column mapping", "your headers to our fields");
   return h;
 }
 
-/* ---------- chain */
+/* ---------- chain: decision strip, leveling ledger, hold points */
 function renderChain(env) {
   const R = env.result;
-  let h = `<div class="award"><div><div class="lbl muted" style="font-size:13px">Chain · leveler → compliance → delivery</div><h2>${esc(R.headline || "")}</h2>
-    <ul>${(R.steps || []).map((s) => `<li><b>${esc(s.specialist)}</b>: ${esc(s.summary)} <a href="#${esc(s.run_id)}" data-run="${esc(s.run_id)}" class="mono" style="font-size:12px">${esc(s.run_id)}</a></li>`).join("")}</ul></div>
-    <div class="bys"><h3>Before you sign</h3><ol>${env.hold_points.filter((x) => x.status === "open").slice(0, 10).map((x) => `<li><span class="mono" style="font-size:11px">${x.id}</span> ${esc(x.question_for_human)}</li>`).join("") || "<li>Nothing open.</li>"}</ol></div></div>`;
-  return h + renderGeneric(env.findings.filter((f) => f.kind === "handoff" || f.kind === "disagreement" || f.kind === "recommendation"), "Hand-offs and disagreements");
+  const openN = env.hold_points.filter((x) => x.status === "open").length;
+  const runs = `<div class="pop"><button class="btn" type="button" id="runsbtn" aria-expanded="false" aria-controls="runsmenu">Runs</button>
+    <div class="pop-menu" id="runsmenu" hidden>${(R.steps || []).map((s) => `<button type="button" data-run="${esc(s.run_id)}" title="${esc(s.run_id)}"><span>${esc(NAMES[s.specialist] || s.specialist)}</span><span class="n">${s.open_holds ? s.open_holds + " held" : esc(s.status)}</span><span class="rid">${esc(s.run_id)}</span></button>`).join("")}</div></div>`;
+  const lev = CHILD.bid_leveler;
+  let h = lev && lev.result.bids && lev.result.bids.length
+    ? levDecision(lev, openN, runs) + levLedger(lev)
+    : decision(openN ? HOLD_STAMP : OK_STAMP(), txt(R.headline || ""), [], runs);
+  h += holdsBox(env);
+  const steps = env.findings.filter((f) => f.kind === "handoff" || f.kind === "disagreement" || f.kind === "recommendation");
+  return h + renderRows(steps, "Steps", "", false);
 }
 
-function renderGeneric(findings, title = "Findings") {
-  if (!findings.length) return "";
-  return `<div class="section"><h3>${esc(title)}</h3><table class="ledger-t"><tbody>${findings.map((f) => `<tr data-f="${esc(f.id)}"><td class="lbl" style="font-size:12px;width:110px">${esc(f.kind.replace(/_/g, " "))}</td><td class="claim">${esc(f.claim)}${stamps(f)}</td><td>${chips(f.receipts)}</td><td class="num">${conf(f)}</td></tr>`).join("")}</tbody></table></div>`;
+/* ---------- hold points */
+function holdVendor(h) {
+  for (const fid of h.blocking || []) {
+    const f = FIND[fid];
+    if (!f) continue;
+    if (f.values && f.values.vendor) return f.values.vendor;
+    const v = VENDORS[String(f.subject).split(":")[0]];
+    if (v) return v;
+  }
+  const comp = RUN.envelope.specialist === "compliance" ? RUN.envelope : CHILD.compliance;
+  if (h.specialist === "compliance" && comp && comp.result.vendor) return comp.result.vendor;
+  for (const v of Object.values(VENDORS)) if ((h.question_for_human || "").includes(v)) return v;
+  return "—";
+}
+function oneLine(q) {
+  return fixPoss(String(q || "").split(" • ")[0]).replace(/:\s*$/, ".").trim();
+}
+function holdsBox(env, label = "Before you sign") {
+  const hs = env.hold_points.slice().sort((a, b) => (a.status === b.status ? 0 : a.status === "open" ? -1 : 1));
+  const body = hs.length ? hs.map(holdRow).join("") : `<p class="none">No hold points.</p>`;
+  return `<section class="bys" id="holds"><h2>${esc(label)}</h2>${body}</section>`;
+}
+function holdRow(h) {
+  const open = h.status === "open";
+  const vendor = holdVendor(h);
+  const q = oneLine(h.question_for_human);
+  const blocked = (h.blocking || []).map((id) => FIND[id]).filter(Boolean);
+  const recs = h.receipts && h.receipts.length ? h.receipts : blocked.flatMap((f) => f.receipts).slice(0, 6);
+  const n = recs.length;
+  const ev = `<div class="hev" id="ev-${esc(h.id)}" hidden>
+      ${fixPoss(h.question_for_human).length > q.length + 2 ? `<p class="full">${txt(h.question_for_human.split(" • ")[0])}</p>` : ""}
+      ${blocked.map((f) => `<div class="ev" data-f="${esc(f.id)}"><span class="fid">${esc(f.id)}</span><span>${txt(f.claim)}</span>${conf(f)}</div>`).join("")}
+      ${n ? `<div class="chips">${chips(recs)}</div>` : ""}
+      ${open ? `<input class="field" placeholder="Note for the audit log (optional)" id="note-${esc(h.id)}" aria-label="Note for ${esc(h.id)}">` : ""}
+    </div>`;
+  return `<div class="hrow ${esc(h.status)}" id="hold-${esc(h.id)}">
+    <span class="hid">${esc(h.id)}</span>
+    <span class="hv" title="${esc(fixPoss(vendor))}">${txt(vendor)}</span>
+    <span class="hq" title="${esc(fixPoss(h.question_for_human))}">${esc(q)}</span>
+    <button class="rct" type="button" aria-expanded="false" data-ev="${esc(h.id)}">${n ? plural(n, "receipt") : "Details"}</button>
+    <div class="hopts">${open
+      ? h.options.map((o) => `<button class="btn" type="button" data-hold="${esc(h.id)}" data-choice="${esc(o)}">${esc(o)}</button>`).join("")
+      : `<span class="stamp ok">Released: ${esc(h.resolution)}</span>${h.resolved_by ? ` <span class="muted mono" style="font-size:12px">${esc(h.resolved_by)}</span>` : ""}`}</div>
+    ${ev}
+  </div>`;
 }
 
 /* ------------------------------------------------------------ interactions */
 function bind(root) {
   root.querySelectorAll(".chip").forEach((c) => (c.onclick = (e) => { e.stopPropagation(); openSource(c.dataset.doc, c.dataset.loc, c.dataset.q); }));
-  root.querySelectorAll("[data-f]").forEach((c) => (c.onclick = () => selectFinding(c.dataset.f, c)));
-  root.querySelectorAll(".stamp.h").forEach((s) => (s.onclick = (e) => { e.stopPropagation(); openDrawer(s.dataset.hold); }));
+  root.querySelectorAll("[data-f]").forEach((c) => {
+    c.onclick = (e) => { e.stopPropagation(); selectFinding(c.dataset.f, c); };
+    c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectFinding(c.dataset.f, c); } };
+  });
+  root.querySelectorAll(".stamp.hold[data-hold]").forEach((s) => (s.onclick = (e) => { e.stopPropagation(); goHold(s.dataset.hold); }));
   root.querySelectorAll("button.file[data-doc]").forEach((b) => (b.onclick = () => openSource(b.dataset.doc, "1", "")));
-  root.querySelectorAll("a[data-run]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); loadRun(a.dataset.run); }));
+  root.querySelectorAll("[data-run]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); loadRun(a.dataset.run); }));
+  root.querySelectorAll("button[data-choice]").forEach((b) => (b.onclick = () => resolveHold(b.dataset.hold, b.dataset.choice)));
+  root.querySelectorAll(".rct").forEach((b) => (b.onclick = () => {
+    const ev = document.getElementById("ev-" + b.dataset.ev);
+    ev.hidden = !ev.hidden;
+    b.setAttribute("aria-expanded", String(!ev.hidden));
+  }));
+  const rb = root.querySelector("#runsbtn");
+  if (rb) rb.onclick = (e) => {
+    e.stopPropagation();
+    const m = $("#runsmenu");
+    m.hidden = !m.hidden;
+    rb.setAttribute("aria-expanded", String(!m.hidden));
+  };
+}
+document.addEventListener("click", (e) => {
+  const m = $("#runsmenu");
+  if (m && !m.hidden && !e.target.closest(".pop")) { m.hidden = true; $("#runsbtn")?.setAttribute("aria-expanded", "false"); }
+});
+
+function goHold(id) {
+  const row = id && document.getElementById("hold-" + id);
+  const target = row || $("#holds");
+  if (!target) return;
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  if (row) {
+    const ev = document.getElementById("ev-" + id);
+    if (ev && ev.hidden) row.querySelector(".rct")?.click();
+  }
 }
 
 function selectFinding(id, el) {
@@ -281,28 +418,48 @@ function selectFinding(id, el) {
   SEL = id;
   document.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel"));
   if (el && el.classList) el.classList.add("sel");
-  showDetail(id);
-  if (f.receipts.length) openSource(f.receipts[0].doc_id, f.receipts[0].page_or_row, f.receipts[0].quote);
-}
-function showDetail(id) {
-  const f = FIND[id];
-  const d = $("#detail");
-  if (!d || !f) return;
-  d.hidden = false;
-  const parts = Object.entries(f.confidence_parts).map(([k, v]) => `${k} ${v}`).join(" · ");
-  d.innerHTML = `<div class="lbl muted" style="font-size:12px">${esc(f.id)} · ${esc(f.kind.replace(/_/g, " "))} · ${esc(f.status)}</div>
-    <div>${esc(f.claim)}${stamps(f)}</div><div style="margin-top:4px">${chips(f.receipts) || '<span class="muted mono" style="font-size:12px">No quote: this is an absence or a computed value.</span>'}</div>
-    <div class="parts">confidence ${f.confidence.toFixed(2)} = ${esc(parts)} · skeptic ${esc(f.skeptic)}${f.source_mode === "vision" ? " · vision page, capped" : ""}</div>`;
-  bind(d);
+  const parts = Object.entries(f.confidence_parts || {}).map(([k, v]) => `${k} ${v}`).join(" · ");
+  $("#srcfind").innerHTML = `<div>${txt(f.claim)}${stamps(f)}</div>
+    <div class="parts">${esc(f.id)} · confidence ${f.confidence.toFixed(2)} = ${esc(parts)} · skeptic ${esc(String(f.skeptic).replace(/_/g, " "))}${f.source_mode === "vision" ? " · vision page, capped" : ""}</div>
+    ${f.receipts.length > 1 ? `<div>${chips(f.receipts)}</div>` : ""}`;
+  bind($("#srcfind"));
+  if (f.receipts.length) openSource(f.receipts[0].doc_id, f.receipts[0].page_or_row, f.receipts[0].quote, true);
+  else {
+    $("#srcname").textContent = "No source page";
+    $("#srcpages").innerHTML = "";
+    $("#srcnote").innerHTML = "";
+    $("#srcbody").innerHTML = "This is an absence or a computed value, so there is no quote to show.";
+    showSource();
+  }
 }
 
+function showSource() {
+  $("#frame").classList.add("src-open");
+  $("#source").setAttribute("aria-hidden", "false");
+}
+function closeSource() {
+  $("#frame").classList.remove("src-open");
+  $("#source").setAttribute("aria-hidden", "true");
+  $("#srcfind").innerHTML = "";
+  document.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel"));
+}
+$("#srcclose").onclick = closeSource;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSource(); });
+
 const DOCS = {};
-async function openSource(docId, loc, quote) {
+async function openSource(docId, loc, quote, keepFinding) {
   if (!RUN_ID) return;
+  if (!keepFinding) $("#srcfind").innerHTML = "";
   const key = RUN_ID + "/" + docId;
   if (!DOCS[key]) {
     try { DOCS[key] = await api(`/api/runs/${RUN_ID}/doc/${encodeURIComponent(docId)}`); }
-    catch (e) { $("#srcbody").innerHTML = `<div class="src-empty">${esc(docId)} isn't in this run's files.</div>`; return; }
+    catch (e) {
+      $("#srcname").textContent = docId;
+      $("#srcpages").innerHTML = "";
+      $("#srcbody").textContent = `${docId} isn't in this run's files.`;
+      showSource();
+      return;
+    }
   }
   const doc = DOCS[key];
   let page = doc.pages[0];
@@ -310,17 +467,19 @@ async function openSource(docId, loc, quote) {
   if (m) page = doc.pages.find((p) => !m[1] || (p.label || "").toLowerCase() === m[1].toLowerCase()) || page;
   else page = doc.pages.find((p) => String(p.n) === String(loc)) || page;
   $("#srcname").textContent = doc.filename;
-  $("#srcpages").innerHTML = doc.pages.map((p) => `<button class="${p === page ? "on" : ""}" data-n="${p.n}">${p.label ? esc(p.label) : "p." + p.n}</button>`).join("");
-  $("#srcpages").querySelectorAll("button").forEach((b) => (b.onclick = () => openSource(docId, b.dataset.n, quote)));
-  const note = page.source_mode === "vision" ? "This page is a scan. Transcribed by vision, so anything resting on it is capped at 0.70 and held for you."
-    : page.source_mode === "needs_transcription" ? `Page ${page.n} is a faint scan and we couldn't read it. Held for you.` : "";
+  $("#srcname").title = doc.filename;
+  $("#srcpages").innerHTML = doc.pages.length > 1 ? doc.pages.map((p) => `<button type="button" class="${p === page ? "on" : ""}" data-n="${p.n}">${p.label ? esc(p.label) : "p." + p.n}</button>`).join("") : "";
+  $("#srcpages").querySelectorAll("button").forEach((b) => (b.onclick = () => openSource(docId, b.dataset.n, quote, true)));
+  const note = page.source_mode === "vision" ? "This page is a scan, read by vision. Anything resting on it is capped at 0.70 and held for you."
+    : page.source_mode === "needs_transcription" ? `Page ${page.n} is a faint scan that could not be read. Held for you.` : "";
   $("#srcnote").innerHTML = note ? `<div class="src-note">${esc(note)}</div>` : "";
   let body = esc(page.text || "");
   const hit = highlight(page.text || "", quote, m ? m[2] : null);
-  if (hit) body = esc(page.text.slice(0, hit[0])) + "<mark id=hl>" + esc(page.text.slice(hit[0], hit[1])) + "</mark>" + esc(page.text.slice(hit[1]));
-  $("#srcbody").innerHTML = body || '<div class="src-empty">Empty page.</div>';
+  if (hit) body = esc(page.text.slice(0, hit[0])) + '<mark id="hl">' + esc(page.text.slice(hit[0], hit[1])) + "</mark>" + esc(page.text.slice(hit[1]));
+  $("#srcbody").innerHTML = body || "Empty page.";
+  showSource();
   const hl = $("#hl");
-  if (hl) hl.scrollIntoView({ block: "center" });
+  if (hl) setTimeout(() => hl.scrollIntoView({ block: "center" }), 200);
 }
 function highlight(text, quote, row) {
   if (row) {
@@ -342,40 +501,22 @@ function highlight(text, quote, row) {
 }
 
 /* ------------------------------------------------------------ holds */
-function openDrawer(id) {
-  $("#drawer").classList.add("open");
-  if (id) setTimeout(() => document.getElementById("hold-" + id)?.scrollIntoView({ block: "nearest" }), 30);
-}
-function renderDrawer() {
-  const env = RUN.envelope;
-  const hs = env.hold_points.slice().sort((a, b) => (a.status === b.status ? 0 : a.status === "open" ? -1 : 1));
-  $("#drawer").innerHTML = `<h2><span>Hold points</span><button class="btn" id="closedrawer">Close</button></h2>
-    <p class="muted" style="margin:0 0 6px;font-size:14px">Answer one and everything downstream is recomputed. Your answer goes in the audit log with your name on it.</p>` +
-    hs.map((h) => `<div class="hold ${h.status}" id="hold-${h.id}">
-      <div><span class="mono" style="font-size:12px">${h.id}</span> <span class="reason">${esc(h.reason_code.replace(/_/g, " "))}</span>${h.status === "resolved" ? ` <span class="stamp v">Released: ${esc(h.resolution)}</span>` : ""}</div>
-      <div class="q">${esc(h.question_for_human)}</div><div>${chips(h.receipts)}</div>
-      ${h.status === "open" ? `<div class="opts">${h.options.map((o) => `<button class="btn" data-hold="${h.id}" data-choice="${esc(o)}">${esc(o)}</button>`).join("")}<input placeholder="note (optional)" id="note-${h.id}"></div>` : ""}
-    </div>`).join("");
-  $("#closedrawer").onclick = () => $("#drawer").classList.remove("open");
-  bind($("#drawer"));
-  $("#drawer").querySelectorAll("button[data-choice]").forEach((b) => (b.onclick = () => resolveHold(b.dataset.hold, b.dataset.choice)));
-}
 async function resolveHold(id, choice) {
   const note = document.getElementById("note-" + id)?.value || null;
   toast(`Released ${id}: ${choice}. Recomputing…`);
   const data = await api(`/api/runs/${RUN_ID}/holds/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choice, note }) });
   RUN = data;
-  FIND = Object.fromEntries(data.envelope.findings.map((f) => [f.id, f]));
-  HOLDS = Object.fromEntries(data.envelope.hold_points.map((h) => [h.id, h]));
   render();
-  $("#drawer").classList.add("open");
+  goHold(id);
+  refreshRuns(RUN_ID);
 }
 
 /* ------------------------------------------------------------ start runs */
 async function startLevel(path, specialist = "bid_leveler") {
+  if (!path) return toast("Type a folder path first, or drop a folder.");
   try {
     const r = await api("/api/level", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, specialist }) });
-    toast(`Started ${r.run_id}`);
+    toast(`Started ${runLabel(r.run_id)}`);
     await loadRun(r.run_id);
   } catch (e) { toast(String(e.message || e), 6000); }
 }
@@ -415,7 +556,7 @@ async function uploadFiles(pairs) {
   if (!pairs.length) return;
   const fd = new FormData();
   for (const [f, p] of pairs) { fd.append("files", f); fd.append("paths", p); }
-  toast(`Uploading ${pairs.length} files…`);
+  toast(`Uploading ${plural(pairs.length, "file")}…`);
   try { const r = await api("/api/upload", { method: "POST", body: fd }); await loadRun(r.run_id); }
   catch (e) { toast(String(e.message || e), 6000); }
 }
