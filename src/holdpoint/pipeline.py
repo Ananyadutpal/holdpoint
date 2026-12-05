@@ -49,11 +49,15 @@ RECEIPT_RULES = (
 
 
 # -------------------------------------------------------------- doc preparation
-def prepare_docs(paths: list[str], run: Run, llm: LLMClient | None, holds: Holds, roles: dict[str, str] | None = None
-                 ) -> tuple[dict[str, Document], list[InputRef], list[str]]:
-    """Ingest, transcribe scans with vision when we can, and say plainly what we could not read."""
+def prepare_docs(paths: list[str], run: Run, llm: LLMClient | None, holds: Holds, roles: dict[str, str] | None = None,
+                 preloaded: dict[str, Document] | None = None) -> tuple[dict[str, Document], list[InputRef], list[str]]:
+    """Ingest, transcribe scans with vision when we can, and say plainly what we could not read.
+    `preloaded` maps a path to an already-ingested (possibly mutated) Document; selftest uses it."""
     run.step("ingest")
-    docs = ingest_many(paths)
+    docs = ingest_many([p for p in paths if not (preloaded and p in preloaded)])
+    for p, d in (preloaded or {}).items():
+        if p in paths:
+            docs[d.id] = d.model_copy(deep=True)
     skipped: list[str] = []
     for d in docs.values():
         for pg in d.pages:
@@ -187,13 +191,18 @@ def skeptic_review(llm: LLMClient, doc: Document, claims: list[tuple[str, str]],
 # ------------------------------------------------------------------- finalise
 def finalize_finding(f: Finding, self_rating: float, docs: dict[str, Document], holds: Holds,
                      agreement: bool | None = None, hold_question: str | None = None, hold_key: str | None = None,
-                     options: list[str] | None = None) -> Finding:
-    """Score, then open a hold point for failed receipts / low confidence. Idempotent per key."""
+                     options: list[str] | None = None, absence_checked: bool = False) -> Finding:
+    """Score, then open a hold point for failed receipts / low confidence, unless one is already open
+    for this finding. `absence_checked`: a 'not mentioned' finding whose absence Python confirmed by search."""
     vision = is_vision(f.receipts, docs)
     f.source_mode = "vision" if vision else f.source_mode
-    c, parts = score(self_rating, f.receipts, f.skeptic, agreement, vision)
+    c, parts = score(self_rating, f.receipts, f.skeptic, agreement, vision, receipt_override=1.0 if absence_checked else None)
+    if absence_checked:
+        parts["absence_search"] = 1.0
     f.confidence, f.confidence_parts = c, parts
     k = hold_key or f.id
+    if f.hold_point_id or absence_checked:
+        return f
     if f.receipts and not all(r.verified for r in f.receipts):
         h = holds.open(k + ":receipt", "receipt_failed",
                        hold_question or f"We could not find the quoted text behind this in the source: “{f.claim}”. Check it.",

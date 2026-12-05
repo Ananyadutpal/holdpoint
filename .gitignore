@@ -8,3 +8,4 @@ runs/
 out/
 *.egg-info/
 .DS_Store
+.claude/

@@ -21,10 +21,13 @@ def score(
     skeptic: str = "not_run",
     agreement: bool | None = None,
     vision: bool = False,
+    receipt_override: float | None = None,
 ) -> tuple[float, dict[str, float]]:
     w = settings()["confidence_weights"]
     s = max(0.0, min(1.0, float(self_rating)))
     r = sum((x.match_score / 100.0) if x.verified else 0.0 for x in receipts) / len(receipts) if receipts else 0.0
+    if receipt_override is not None:  # absence confirmed by a deterministic search of the whole document
+        r = receipt_override
     k = SKEPTIC_VALUE.get(skeptic, 0.6)
     a = 0.6 if agreement is None else (1.0 if agreement else 0.0)
     c = w["self"] * s + w["receipt"] * r + w["skeptic"] * k + w["agreement"] * a

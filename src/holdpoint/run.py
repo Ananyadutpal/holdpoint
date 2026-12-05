@@ -135,15 +135,30 @@ class Holds:
         h = HoldPoint(id=hid, specialist=self.specialist, reason_code=reason, question_for_human=question,
                       options=options or ["Accept as read", "Reject this finding"], blocking=blocking or [],
                       receipts=receipts or [])
-        res = self.resolutions.get(hid)
-        if res:
-            h.status, h.resolved_by, h.resolution, h.resolved_at = "resolved", res.get("resolved_by"), res.get("choice"), res.get("at")
+        self._apply(h)
         self.items[hid] = h
+        return h
+
+    def _apply(self, h: HoldPoint) -> None:
+        res = self.resolutions.get(h.id)
+        if not res:
+            return
+        h.resolution, h.resolved_by, h.resolved_at = res.get("choice"), res.get("resolved_by"), res.get("at")
+        # "Ask vendor (keep held)" records the answer but leaves the hold open
+        h.status = "open" if "keep held" in (res.get("choice") or "").lower() else "resolved"
+
+    def restore(self, data: dict) -> HoldPoint:
+        """Re-create a hold raised during extraction, keeping its id."""
+        h = HoldPoint.model_validate({**data, "status": "open", "resolution": None, "resolved_by": None, "resolved_at": None})
+        self._apply(h)
+        self.items[h.id] = h
         return h
 
     def resolution(self, k: str) -> str | None:
         r = self.resolutions.get(self.make_id(k))
-        return r.get("choice") if r else None
+        if not r or "keep held" in (r.get("choice") or "").lower():
+            return None
+        return r.get("choice")
 
     def all(self) -> list[HoldPoint]:
         return list(self.items.values())
