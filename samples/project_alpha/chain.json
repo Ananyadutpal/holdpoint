@@ -1,0 +1,9 @@
+{
+  "leveler_manifest": "manifest.json",
+  "submittal_docs": [
+    "submittals/corvane_cps_sg4k_submittal.pdf"
+  ],
+  "schedule_file": "schedule/schedule_export.csv",
+  "po_file": "schedule/po_log.csv",
+  "as_of_date": "2026-12-06"
+}

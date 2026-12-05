@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.holdpoint_cache/
+runs/
+out/
+*.egg-info/
+.DS_Store

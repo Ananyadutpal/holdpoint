@@ -1,0 +1,43 @@
+# HOLDPOINT configuration. Environment variables override the model and provider choices.
+
+[trust]
+hold_threshold = 0.75          # findings below this become hold points
+vision_confidence_cap = 0.70   # anything resting on a vision transcription is capped here
+receipt_min_score = 92         # rapidfuzz partial_ratio needed to verify a quote
+leveling_tie_pct = 3.0         # top two within this % after leveling -> no recommendation
+
+[confidence_weights]
+# confidence = w_self*self + w_receipt*receipt + w_skeptic*skeptic + w_agree*agreement
+self = 0.35
+receipt = 0.30
+skeptic = 0.20
+agreement = 0.15
+
+[ingest]
+max_chars_per_batch = 18000    # page batch size sent to the model; pages are never truncated
+min_text_chars_per_page = 25   # fewer characters than this on a PDF page = treat as a scan
+
+[run]
+max_calls = 60                 # hard call budget per run (override with HOLDPOINT_MAX_CALLS)
+concurrency = 1
+
+# Token-bucket limits per provider. Set these at or below your own account's limits.
+[rate_limits.gemini]
+rpm = 8
+tpm = 200000
+
+[rate_limits.openai_compat]
+rpm = 20
+tpm = 7000
+
+[rate_limits.ollama]
+rpm = 600
+tpm = 10000000
+
+# Informational list-price reference only. We pay $0 on free tiers.
+[price_reference]
+model = "claude-haiku-5-5"
+input_per_mtok = 0.10
+output_per_mtok = 0.50
+note = "Reference only, not what was paid: claude-haiku-5-5 list price, $0.10 in / $0.50 out per million tokens for prompts up to 100K tokens, checked 2026-12-06."
+checked = "2026-12-06"

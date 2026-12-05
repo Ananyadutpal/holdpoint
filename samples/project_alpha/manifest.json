@@ -1,0 +1,32 @@
+{
+  "project": "Project Alpha (synthetic)",
+  "package": "480 V switchgear, Section 26 23 00",
+  "spec_or_rfp_docs": [
+    "spec/26_23_00_switchgear_spec.pdf"
+  ],
+  "bids": [
+    {
+      "files": [
+        "bids/brindlemoor_proposal.pdf"
+      ]
+    },
+    {
+      "files": [
+        "bids/corvane_bid_form.xlsx"
+      ]
+    },
+    {
+      "files": [
+        "bids/halvex_proposal.docx"
+      ]
+    },
+    {
+      "files": [
+        "bids/pemberly_vost_quote.pdf"
+      ]
+    }
+  ],
+  "currency": "USD",
+  "as_of_date": "2026-12-06",
+  "need_by_date": "2027-08-30"
+}
