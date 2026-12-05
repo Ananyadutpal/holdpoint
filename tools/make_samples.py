@@ -361,7 +361,43 @@ def main() -> None:
         "as_of_date": "2026-12-06",
     }
     (OUT / "chain.json").write_text(json.dumps(chain, indent=2))
+    ground_truth(OUT)
     print(f"wrote samples to {OUT}")
+
+
+def ground_truth(out: Path) -> None:
+    """What we planted on purpose when we wrote these files. The selftest scores against this list.
+    It lives with the samples, never in src/."""
+    gt = {
+        "note": "Synthetic Project Alpha. Each item below was written into the sample files deliberately by tools/make_samples.py.",
+        "expected": [
+            {"id": "GT01", "specialist": "bid_leveler", "kind": "arithmetic", "status": ["mismatch"], "doc": "corvane_bid_form.xlsx",
+             "what": "Corvane: line items add to $486,750 but the Total Bid cell says 468,750."},
+            {"id": "GT02", "specialist": "bid_leveler", "kind": "scope_status", "status": ["excluded", "by_others"],
+             "doc": "brindlemoor_proposal.pdf", "claim_any": ["off-load", "offload", "off load", "rigging"],
+             "what": "Brindlemoor: off-loading and rigging by others."},
+            {"id": "GT03", "specialist": "bid_leveler", "kind": "scope_status", "status": ["excluded", "by_others"],
+             "doc": "halvex_proposal.docx", "claim_any": ["arc"], "what": "Halvex: footnote 1 excludes the arc-flash study and labels."},
+            {"id": "GT04", "specialist": "bid_leveler", "kind": "scope_status", "status": ["excluded", "by_others"],
+             "doc": "pemberly_vost_quote.pdf", "claim_any": ["start"], "needs_vision": True,
+             "what": "Pemberly-Vost: the scanned T&C page says start-up is not included (T&M)."},
+            {"id": "GT05", "specialist": "bid_leveler", "kind": "scope_status", "status": ["not_mentioned", "ambiguous"],
+             "vendor": "Corvane", "claim_any": ["arc"], "what": "Corvane: arc-flash study not mentioned anywhere."},
+            {"id": "GT06", "specialist": "bid_leveler", "kind": "condition", "flagged": True, "doc": "brindlemoor_proposal.pdf",
+             "claim_any": ["valid"], "what": "Brindlemoor: validity 45 days (T&C 11.4), spec asks for 60."},
+            {"id": "GT07", "specialist": "bid_leveler", "kind": "condition", "flagged": True, "doc": "corvane_bid_form.xlsx",
+             "claim_any": ["valid"], "what": "Corvane: valid 30 days, on the Clarifications sheet."},
+            {"id": "GT08", "specialist": "bid_leveler", "kind": "condition", "flagged": True, "doc": "brindlemoor_proposal.pdf",
+             "claim_any": ["warrant"], "what": "Brindlemoor: warranty 18 months, spec asks for 24."},
+            {"id": "GT09", "specialist": "compliance", "kind": "requirement", "status": ["deviates"], "claim_any": ["spd", "surge", "200"],
+             "what": "Corvane submittal: SPD rated 160 kA, spec requires 200 kA."},
+            {"id": "GT10", "specialist": "compliance", "kind": "requirement", "status": ["missing"], "claim_any": ["infrared", "ir "],
+             "what": "Corvane submittal: no infrared viewing windows."},
+            {"id": "GT11", "specialist": "delivery_risk", "kind": "delivery_risk", "status": ["late"], "claim_any": ["chiller"],
+             "what": "Chiller CH-1 ships after its set date even in the best case."},
+        ],
+    }
+    (out / "GROUND_TRUTH.json").write_text(json.dumps(gt, indent=2))
 
 
 if __name__ == "__main__":
