@@ -30,16 +30,16 @@ def write_leveler_outputs(env: Envelope, run: Run) -> dict[str, str]:
         return out
     p = run.output_path("leveling_sheet.xlsx")
     leveling_workbook(env, p)
-    out["leveling_sheet"] = str(p)
+    out["leveling_sheet"] = run.rel_output(p.name)
     for bid_id, text in clarification_emails(env).items():
         ep = run.output_path(f"clarification_{bid_id}.md")
         ep.write_text(text, encoding="utf-8")
-        out[f"email_{bid_id}"] = str(ep)
+        out[f"email_{bid_id}"] = run.rel_output(ep.name)
     md, page = award_memo(env)
     run.output_path("award_memo.md").write_text(md, encoding="utf-8")
     run.output_path("award_memo.html").write_text(page, encoding="utf-8")
-    out["award_memo_md"] = str(run.output_path("award_memo.md"))
-    out["award_memo_html"] = str(run.output_path("award_memo.html"))
+    out["award_memo_md"] = run.rel_output("award_memo.md")
+    out["award_memo_html"] = run.rel_output("award_memo.html")
     return out
 
 

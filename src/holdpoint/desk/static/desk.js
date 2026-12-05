@@ -109,8 +109,8 @@ function renderTray(env) {
   }).join("");
   const outs = Object.entries(env.outputs || {});
   $("#outputs").innerHTML = outs.length ? `<h3>Outputs</h3>` + outs.map(([k, v]) => {
-    const name = v.split(/[\\/]/).pop();
-    return `<a class="file" href="/api/runs/${env.run_id}/file/${encodeURIComponent(name)}" target="_blank">${esc(k.replace(/_/g, " "))}<span class="role">${esc(name.split(".").pop())}</span></a>`;
+    const segs = v.split(/[\\/]/), name = segs.pop(), rid = segs.length >= 2 ? segs[segs.length - 2] : env.run_id;
+    return `<a class="file" href="/api/runs/${rid}/file/${encodeURIComponent(name)}" target="_blank">${esc(k.replace(/_/g, " "))}<span class="role">${esc(name.split(".").pop())}</span></a>`;
   }).join("") : "";
   $("#trap").hidden = $("#trapnote").hidden = env.specialist !== "bid_leveler" || !env.result.bids;
   bind($("#inputs"));

@@ -73,6 +73,10 @@ class Run:
     def output_path(self, name: str) -> Path:
         return self.dir / "outputs" / name
 
+    def rel_output(self, name: str) -> str:
+        """Output path relative to the runs folder, e.g. bid-.../outputs/award_memo.md"""
+        return f"{self.run_id}/outputs/{name}"
+
     def finish(self, env: Envelope) -> Envelope:
         self.metrics.seconds = round(time.time() - self.t0, 2)
         env.metrics = self.metrics
