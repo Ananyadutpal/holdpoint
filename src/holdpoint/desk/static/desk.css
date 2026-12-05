@@ -151,7 +151,7 @@ ol.holds { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--
 }
 .hold .n { width: 24px; color: var(--muted); text-align: right; }
 .hold .q { flex: 1 1 360px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hold .opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.hold .opts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; }
 .hold .opt { color: var(--needs-person); }
 .hold.done .q, .hold.done .n { color: var(--muted); }
 details.answered { margin-top: 10px; }

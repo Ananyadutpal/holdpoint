@@ -1,6 +1,6 @@
-"""The chain: Bid Leveler -> Compliance on the chosen vendor's submittal -> Delivery Risk -> Award Memo.
-Each step is its own run (own envelope, own holds). The chain envelope aggregates them and routes
-hold-point answers back to the run that asked."""
+"""The chain runs the Bid Leveler, then Compliance on the chosen vendor's submittal, then Delivery Risk,
+then writes the award memo. Each step is its own run with its own envelope and holds. The chain envelope
+collects them and sends each hold-point answer back to the run that asked the question."""
 from __future__ import annotations
 
 import json
@@ -93,7 +93,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
     skipped: list[str] = []
     chain_holds = Holds(SPECIALIST, run.load_state("resolutions") or {})
 
-    # 1. leveler
+    # Step 1: level the bids.
     lreq, lbase = request_from_path(base / data.get("leveler_manifest", "manifest.json"))
     lev = _exists(steps.get("leveler"))
     if (lev is None or lev.status == "failed") and allow_llm:
@@ -114,7 +114,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
         if f.kind == "recommendation":
             findings.append(f.model_copy(update={"specialist": "bid_leveler"}))
 
-    # 2. compliance on the chosen vendor's submittal
+    # Step 2: check the chosen vendor's submittal against the spec.
     comp = None
     subs = [str((base / s).resolve()) for s in data.get("submittal_docs", [])]
     if vendor and subs:
@@ -147,7 +147,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
     else:
         skipped.append("Compliance skipped: " + ("no submittal given." if vendor else "no bidder to check yet."))
 
-    # 3. delivery risk, with the proposed award added as a commitment
+    # Step 3: delivery risk, with the proposed award added as a commitment.
     dl = None
     if data.get("schedule_file") and data.get("po_file"):
         extra = [c for c in [_commitment(lev, comp, lreq)] if c] if lev else []
@@ -177,7 +177,6 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
         skipped.append("Delivery risk skipped: no schedule or PO log in chain.json.")
     run.save_state("chain_state", state)
 
-    # 4. award memo
     subs_envs = [e for e in (lev, comp, dl) if e]
     outputs: dict[str, str] = {}
     if lev:
@@ -189,7 +188,7 @@ def _drive(state: dict, run: Run, provider: str | None, allow_llm: bool) -> Enve
             outputs[k] = run.rel_output(name)
         outputs.update({k: v for k, v in lev.outputs.items() if not k.startswith("award_memo")})
 
-    # aggregate holds; remember which run each came from so answers can be routed back
+    # Collect every step's holds, and remember which run each came from so answers go back to it.
     hold_map: dict[str, list[str]] = {}
     holds: list[HoldPoint] = []
     seen = set()

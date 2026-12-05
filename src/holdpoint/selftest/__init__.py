@@ -1,4 +1,4 @@
-"""We attack ourselves. For each case folder and provider:
+"""Self-test. For each case folder and provider:
 1. control runs on the clean files (leveler, compliance, delivery),
 2. score the controls against the case's GROUND_TRUTH.json if it has one,
 3. plant traps in the ingested text (exclusion, validity, rated value, delivery date, broken total),

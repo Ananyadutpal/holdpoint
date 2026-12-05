@@ -1,4 +1,5 @@
-"""Thin provider adapters. Each one turns (system, user, images) into text + token usage.
+"""One small adapter per provider. Each takes a system prompt, a user prompt and optional images, and
+returns the text plus token counts.
 
 Nothing here knows about construction. Model IDs always come from the environment.
 """
@@ -86,7 +87,7 @@ class GeminiProvider(Provider):
         text = resp.text or ""
         return LLMResponse(text=text, tokens_in=tin, tokens_out=tout, model=model, provider=self.name)
 class OpenAICompatProvider(Provider):
-    """Groq, OpenRouter, NVIDIA NIM, Mistral, Together, Ollama's /v1 ... anything that speaks chat/completions."""
+    """Any API that accepts OpenAI-style chat/completions requests, such as Groq, OpenRouter or Mistral."""
 
     name = "openai_compat"
 

@@ -1,4 +1,5 @@
-"""Shared steps every specialist uses: document prep (incl. scans), receipts, skeptic, finalise."""
+"""Steps every specialist shares: preparing documents (scans included), checking receipts, the skeptic
+pass, and finishing the envelope."""
 from __future__ import annotations
 
 import json
@@ -45,8 +46,9 @@ RECEIPT_RULES = (
 )
 def prepare_docs(paths: list[str], run: Run, llm: LLMClient | None, holds: Holds, roles: dict[str, str] | None = None,
                  preloaded: dict[str, Document] | None = None) -> tuple[dict[str, Document], list[InputRef], list[str]]:
-    """Ingest, transcribe scans with vision when we can, and say plainly what we could not read.
-    `preloaded` maps a path to an already-ingested (possibly mutated) Document; selftest uses it."""
+    """Read the documents, send scanned pages to the vision model when there is one, and list anything that
+    couldn't be read. `preloaded` maps a path to a Document that was already read (and maybe changed); the
+    selftest uses it."""
     run.step("ingest")
     docs = ingest_many([p for p in paths if not (preloaded and p in preloaded)])
     for p, d in (preloaded or {}).items():

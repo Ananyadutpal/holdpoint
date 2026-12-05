@@ -1,5 +1,5 @@
 """Did a specialist catch a planted trap? A catch needs a finding or hold point that points at the
-mutated span with a VERIFIED receipt and says the right thing about it."""
+changed text with a verified receipt and says the right thing about it."""
 from __future__ import annotations
 
 from rapidfuzz import fuzz

@@ -1,4 +1,4 @@
-"""Plain-text report of an envelope, in the voice of a dry estimator."""
+"""Plain-text summary of an envelope, for the command line."""
 from __future__ import annotations
 
 from .models import Envelope

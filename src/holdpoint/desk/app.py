@@ -1,4 +1,4 @@
-"""The Desk: a local review UI. FastAPI + one static page, no build step."""
+"""The Desk: a small FastAPI app that serves one static page and the JSON it reads."""
 from __future__ import annotations
 
 import json
@@ -177,7 +177,7 @@ def resolve(run_id: str, hold_id: str, body: ResolveBody):
 
 @app.post("/api/runs/{run_id}/plant-trap")
 def plant_trap(run_id: str):
-    """Insert an exclusion for an item one bid currently includes, re-run on the mutated text, check the catch."""
+    """Add an exclusion for an item one bid includes, re-run on the changed text, and check whether it gets caught."""
     from ..selftest.detect import detect
     from ..selftest.mutate import insert_exclusion
     from ..specialists.leveler import level_bids

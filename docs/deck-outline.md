@@ -5,8 +5,8 @@ Same look as The Desk: background #1E1F22, text #DCDDDE, muted #8E9297, gridline
 Flat: no gradients, shadows or stock photos. **Every number on a slide comes from docs/SCORECARD.md
 or a run's envelope. If it wasn't measured, the slide says "not measured".**
 
-1. **HOLDPOINT.** Specialist agents for construction procurement that know when to stop.
-   Every answer has a receipt. Every doubt has a hold point. Team names, Track 03.
+1. **HOLDPOINT.** Three specialist agents for construction procurement. They quote their sources and stop to ask
+   a person when they aren't sure. Team names, Track 03.
 2. **The problem.** Bid leveling, submittal review and delivery tracking are read-heavy and error-prone; the
    expensive mistakes are in footnotes, second sheets and scanned T&Cs. A confident wrong answer is worse than none.
 3. **What we built.** Three specialists + chain (one table: input → output). Screenshot of a chain run on The Desk: the verdict, the ledger, Needs a person.
@@ -17,7 +17,7 @@ or a run's envelope. If it wasn't measured, the slide says "not measured".**
    recomputes with no new model call.
 6. **The chain.** Leveler → Compliance on the chosen vendor → Delivery Risk with resubmittal cycle → Award Memo with
    Before-you-sign box. Screenshot of the memo.
-7. **We attack ourselves.** The five traps. Scorecard table from docs/SCORECARD.md: recall, false alarms,
+7. **The self-test.** The five traps. Scorecard table from docs/SCORECARD.md: recall, false alarms,
    receipts verified, hold rate, per model. Paid: $0.00; list-price reference labelled as reference.
 8. **Honest limits.** Three bullets from "What it gets wrong" and the free-tier section of the README.
 9. **Plug into Amber.** MCP tool list, one Envelope JSON snippet, the 3-command setup. Repo link.

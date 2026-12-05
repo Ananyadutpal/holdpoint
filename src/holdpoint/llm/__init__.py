@@ -1,5 +1,6 @@
-"""LLM client: structured JSON calls with validation, one repair retry, backoff, failover,
-token-bucket rate limits, a hard call budget, a per-run journal (resume) and a dev cache."""
+"""Model client. It asks for JSON, checks it against a schema, and retries once with a repair prompt if it
+doesn't fit. It also handles backoff, falling back to another provider, rate limits, a cap on total calls,
+a per-run journal so runs can resume, and a local cache for development."""
 from __future__ import annotations
 
 import hashlib
@@ -139,7 +140,7 @@ class LLMClient:
         )
         jkey = hashlib.sha256(json.dumps([task, tier, system, prompt_user, img_hash]).encode()).hexdigest()[:32]
 
-        # 1. run journal (resume) 2. dev cache
+        # Check the run journal first (for resume), then the dev cache.
         hit = self.run.journal_get(jkey)
         if hit is None and cache_enabled():
             p0 = chain[0]

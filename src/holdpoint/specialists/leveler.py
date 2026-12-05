@@ -1,10 +1,9 @@
-"""Bid Leveler. Lines bids up on a common scope, finds exclusions wherever they hide,
-re-adds every bid in Python, prices gaps only from evidence, and refuses to recommend
-an award it can't defend.
+"""Bid Leveler. Puts the bids on one scope list, finds exclusions wherever they are, re-adds every bid in
+Python, prices gaps only from evidence, and holds the award when the evidence isn't good enough.
 
-Two phases:
-  extract()  model calls -> verified facts, saved to the run dir
-  compute()  pure Python from those facts + human resolutions -> Envelope
+It works in two passes:
+  extract()  calls the model and saves the verified facts in the run folder
+  compute()  plain Python over those facts and any answers from a person; builds the Envelope
 """
 from __future__ import annotations
 
@@ -236,7 +235,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
         bdocs = [by_path[p] for p in paths if p in by_path]
         bids.append({"bid_id": f"B{i}", "label": req.bids[i - 1].label, "doc_ids": [d.id for d in bdocs]})
 
-    # 1. scope list
+    # Build the scope list.
     run.step("scope")
     scope: list[dict] = []
     requirements: list[dict] = []
@@ -268,7 +267,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
                    "No scope list could be built from the documents, so nothing can be leveled. Is there a spec or RFP?",
                    options=["Re-run with a spec/RFP file"], blocking=["leveling"])
 
-    # 2. per-bid extraction
+    # Read each bid.
     for bi_n, b in enumerate(bids, start=1):
         run.step(f"reading bid {bi_n}/{len(bids)}", done=bi_n - 1, total=len(bids))
         merged = BidExtraction()
@@ -292,7 +291,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
         b.update(_merge_bid(parts, docs, scope))
         b["read_ok"] = bool(parts)
 
-    # 3. skeptic: try to refute every 'included' / 'allowance' claim and each total
+    # Skeptic pass: try to disprove every 'included' or 'allowance' reading, and each total.
     run.step("skeptic")
     for b in bids:
         name = b.get("vendor") or b["bid_id"]
@@ -313,7 +312,7 @@ def extract(req: LevelerRequest, base: Path, run: Run, llm: LLMClient, holds: Ho
                 b.setdefault("skeptic", {})[fid] = {"state": state, "receipt": rec.model_dump() if rec else None,
                                                     "reason": reason}
 
-    # 4. deterministic safety net: exclusion sentences nobody accounted for
+    # Pattern scan for exclusion sentences that no finding has accounted for.
     for b in bids:
         b["unaccounted"] = _unaccounted_exclusions(b, docs, scope)
 
@@ -443,7 +442,7 @@ def _overlap(a: str, b: str) -> bool:
 
     return len(a) > 15 and len(b) > 15 and fuzz.partial_ratio(a, b) >= 90
 def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
-    """Pure Python. Same facts + same resolutions = same answer."""
+    """No model calls. The same facts and the same answers always give the same result."""
     docs = load_docs(run)
     req = LevelerRequest.model_validate(state["request"])
     holds = Holds(SPECIALIST, resolutions)
@@ -459,7 +458,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
     as_of = _date(req.as_of_date) or date.today()
     need_by = _date(req.need_by_date) or _req_date(state.get("requirements", []))
 
-    # scope list findings
     for s in scope:
         f = Finding(id=f"F-scope-{s['id']}", specialist=SPECIALIST, kind="scope_item", subject=s["id"],
                     claim=f"{s['id']} {s['name']}" + (" (critical)" if s.get("critical") else ""), status="listed",
@@ -485,7 +483,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         findings.append(finalize_finding(f, 0.95, docs, holds))
         rows[bid] = {"bid_id": bid, "vendor": label, "vendor_confirmed": vendor_ok, "docs": b["doc_ids"]}
 
-    # matrix, totals, arithmetic, conditions
+    # Matrix, totals, arithmetic and conditions, one bid at a time.
     matrix: dict[str, dict[str, dict]] = {}
     for b in bids:
         bid, name = b["bid_id"], rows[b["bid_id"]]["vendor"]
@@ -525,7 +523,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                                options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                blocking=[fid], receipts=f.receipts)
                 f.hold_point_id, f.status = h.id, "ambiguous"
-            # absence check: model says not mentioned, does the text mention it?
+            # The model says the item isn't mentioned. Check whether the text mentions it anyway.
             if status == "not_mentioned":
                 hits = _mention_evidence(sname[sid], b["doc_ids"], docs)
                 if hits:
@@ -545,7 +543,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                                    options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                    blocking=[fid, "recommendation"])
                     f.hold_point_id = h.id
-            # deterministic exclusion sentences that point at this item
+            # Exclusion sentences from the pattern scan that point at this item.
             for ux in b.get("unaccounted", []):
                 if ux["scope_id"] == sid and f.status == "included":
                     rec = verify(Receipt(doc_id=ux["doc_id"], page_or_row=str(ux["page"]), quote=ux["text"][:300]), docs)
@@ -556,7 +554,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                                    options=["Treat as included", "Treat as excluded", "Ask vendor (keep held)"],
                                    blocking=[fid], receipts=f.receipts)
                     f.hold_point_id, f.status = h.id, "ambiguous"
-            # human answer wins
+            # A person's answer overrides the reading.
             eff = f.status
             if override:
                 o = override.lower()
@@ -644,7 +642,6 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
                          total_choice=total_choice, lead_time=lt and {"low": lt["low"], "high": lt["high"]},
                          bid_date=b.get("bid_date"))
 
-    # leveling
     attach_resolutions(findings, holds)
     eff = {bid: {sid: m["effective"] if not (m.get("hold") and holds.items[m["hold"]].status == "open" and m["status"] == "ambiguous") else "ambiguous"
                  for sid, m in matrix[bid].items()} for bid in matrix}
@@ -663,7 +660,7 @@ def compute(state: dict, run: Run, resolutions: dict[str, dict]) -> Envelope:
         fl.confidence, fl.confidence_parts = (0.95 if not lv["unpriced_gaps"] else 0.7), {"computed": 1.0}
         findings.append(fl)
 
-    # ranking + recommendation
+    # Rank the bids and decide whether to recommend one.
     rec = _recommend(rows, matrix, scope, critical, holds, findings, as_of, need_by, req)
     guard_findings(findings, guard, holds)
     attach_resolutions(findings, holds)
@@ -863,7 +860,7 @@ def _recommend(rows, matrix, scope, critical, holds: Holds, findings: list[Findi
         arrive = as_of + timedelta(weeks=top["lead_time"]["high"])
         if arrive > need_by:
             late = f"{poss(top['vendor'])} quoted lead time ({top['lead_time']['high']:g} weeks) lands {arrive.isoformat()}, after the {need_by.isoformat()} need-by date."
-    # open (non-blocking) holds on the top bid go in the Before-you-sign box
+    # Open holds on the top bid that don't block the award go in the Before you sign list.
     for h in holds.all():
         if h.status == "open" and any(b.startswith(f"F-{top['bid_id']}-") for b in h.blocking) and h.id not in {b[0] for b in blockers}:
             before.append(h.question_for_human)

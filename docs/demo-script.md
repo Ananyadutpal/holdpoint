@@ -14,7 +14,7 @@ is warm, then run it again on camera: the second run replays cached model calls 
 | 2:30–2:50 | Pemberly-Vost scanned page | Show either the vision transcription (capped at 0.70 confidence) or the *Not read* line, whichever the run did. "If we can't read a page, we say so." |
 | 2:50–3:30 | Chain result: compliance on the chosen vendor's submittal | "The chain checks the submittal of whoever we'd award to. SPD: 160 kA against 200 required, deviation, both receipts. IR windows: missing." Then the delivery line for the proposed award, with the resubmittal cycle added. |
 | 3:30–4:00 | Award memo, **Before you sign** box | "The memo is a template over verified findings. It can't say anything the findings don't. Everything still open is a checkbox here." |
-| 4:00–4:30 | Open **Files**, press **Plant a trap** | "We attack ourselves. This inserts an exclusion into one bid's text and re-runs." Show the result: caught or missed, with the receipt. Read the result as shown. |
+| 4:00–4:30 | Open **Files**, press **Plant a trap** | "This is the self-test. It inserts an exclusion into one bid's text and re-runs." Show the result: caught or missed, with the receipt. Read the result as shown. |
 | 4:30–4:50 | docs/SCORECARD.md | Read the recall, false alarms, receipts-verified and calls/tokens/seconds from the table. "Paid: zero dollars. Free tier." |
 | 4:50–5:00 | MCP tools list in Claude Desktop (or the `serve --mcp` command) | "Amber can call all of this over MCP. Same envelope, same receipts, same hold points." |
 

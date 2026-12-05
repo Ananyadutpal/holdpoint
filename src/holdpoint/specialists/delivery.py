@@ -74,7 +74,8 @@ def header_score(header: str, synonym: str) -> float:
 
 
 def fuzzy_map(headers: list[str], fields: dict[str, list[str]]) -> dict[str, tuple[str | None, float]]:
-    """Deterministic header matcher. Returns {field: (header, score 0-1)}; each header used once."""
+    """Match column headers to fields without the model. Returns {field: (header, score 0-1)}; each header is
+    used at most once."""
     scores = []
     for f, syns in fields.items():
         for h in headers:
@@ -174,7 +175,7 @@ def extract(req: DeliveryRequest, run: Run, llm: LLMClient, holds: Holds, preloa
         maps["po"] = combine_maps(fuzzy_map(pt.header, PO_FIELDS), llm_maps["po"])
     state = {"request": req.model_dump(), "maps": maps, "inputs": [i.model_dump() for i in inputs], "skipped": skipped,
              "schedule_doc": sd.id, "po_doc": pd.id, "actions": {}, "holds_extract": [h.model_dump() for h in holds.all()]}
-    # first compute pass to know which items need actions; the model writes actions for the top few
+    # Compute once to see which items need a next step; the model only writes next steps for the top few.
     run.save_state("delivery_state", state)
     env = compute(state, run, {})
     top = [f for f in env.findings if f.kind == "delivery_risk" and f.status in ("late", "at_risk")][:6]
@@ -212,7 +213,7 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
     maps = state["maps"]
     can_run = st is not None and pt is not None
 
-    # column map findings (+ holds when unsure or when a human chose otherwise)
+    # One finding per mapped column, and a hold when the match is unsure or a person chose a different column.
     for which, doc, tbl in (("schedule", sd, st), ("po", pd, pt)):
         if tbl is None:
             continue

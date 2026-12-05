@@ -1,5 +1,5 @@
-"""Deterministic compute: arithmetic, leveling, units, column mapping, buffers, mutations, trap detection.
-No API calls. Fixtures are made up inline; nothing here reads the sample files."""
+"""Tests for the parts that never call a model: arithmetic, leveling, units, column mapping, buffers,
+trap planting and trap detection. No API calls. Fixtures are made up inline; nothing here reads the sample files."""
 from datetime import date
 
 from holdpoint.models import Assumption, Document, Envelope, Finding, Page, Receipt, Table

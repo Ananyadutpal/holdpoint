@@ -1,7 +1,7 @@
-"""Turn PDF / DOCX / XLSX / CSV / TXT into Document objects.
+"""Read PDF, DOCX, XLSX, CSV and TXT files into Document objects.
 
-No LLM here. Scanned PDF pages are marked needs_transcription; the pipeline
-decides later whether a vision-capable provider can transcribe them.
+No model calls here. Scanned PDF pages are marked needs_transcription, and the pipeline
+decides later whether a vision model can read them.
 """
 from __future__ import annotations
 

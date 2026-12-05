@@ -1,5 +1,5 @@
-"""Entity guard: closed world. Every vendor, model number and standard in an output
-must appear in the inputs. Anything else is stripped and held."""
+"""Every vendor, model number and standard named in an output has to appear somewhere in the input
+documents. Anything that doesn't is removed and put on hold."""
 from __future__ import annotations
 
 import re

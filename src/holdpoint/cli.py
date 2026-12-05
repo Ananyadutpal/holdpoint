@@ -1,4 +1,5 @@
-"""holdpoint CLI. Every specialist runs standalone from here; `serve --mcp` exposes the same calls to agents."""
+"""Command-line entry point. Each specialist can be run on its own from here, and `serve --mcp` offers the same
+commands to MCP clients."""
 from __future__ import annotations
 
 import json
@@ -25,7 +26,7 @@ def _out(env, as_json: bool) -> None:
 def level(path: str = typer.Argument(..., help="Bid folder, or manifest.json"),
           provider: Optional[str] = typer.Option(None, help="gemini | openai_compat | ollama (default: env)"),
           json_out: bool = typer.Option(False, "--json", help="Print the envelope JSON")):
-    """Bid Leveler: common scope, hidden exclusions, re-added totals, leveled prices, award or hold."""
+    """Level a set of bids: put them on one scope list, find exclusions, re-add the totals, and suggest an award or hold it."""
     from .specialists.leveler import level_bids
 
     _out(level_bids(path, provider=provider), json_out)
@@ -36,7 +37,7 @@ def comply(spec: list[str] = typer.Option(..., "--spec", help="Spec file(s)"),
            submittal: list[str] = typer.Option(..., "--submittal", help="Submittal file(s)"),
            vendor: Optional[str] = typer.Option(None), provider: Optional[str] = typer.Option(None),
            json_out: bool = typer.Option(False, "--json")):
-    """Spec & Submittal Compliance: complies / deviates / missing / unclear, two receipts each."""
+    """Check a submittal against the spec, one requirement at a time, with a quote from each document."""
     from .specialists.compliance import check_compliance
 
     _out(check_compliance(spec, submittal, vendor=vendor, provider=provider), json_out)
@@ -48,7 +49,7 @@ def risk(schedule: str = typer.Option(..., help="Schedule CSV/XLSX"), po: str = 
          transit: str = typer.Option("3-10", help="Transit days range (assumption)"),
          resubmittal: str = typer.Option("14-28", help="Resubmittal cycle days range (assumption)"),
          provider: Optional[str] = typer.Option(None), json_out: bool = typer.Option(False, "--json")):
-    """Delivery Risk: buffer ranges per item, ranked, with suggested actions."""
+    """Rank purchase orders by how much slack they have before the schedule needs them, with a next step for each."""
     from .specialists.delivery import assess_delivery_risk
 
     _out(assess_delivery_risk(schedule, po, as_of, transit=transit, resubmittal=resubmittal, provider=provider), json_out)
@@ -57,7 +58,7 @@ def risk(schedule: str = typer.Option(..., help="Schedule CSV/XLSX"), po: str = 
 @app.command()
 def chain(path: str = typer.Argument(..., help="chain.json (or a folder containing one)"),
           provider: Optional[str] = typer.Option(None), json_out: bool = typer.Option(False, "--json")):
-    """Leveler -> Compliance on the chosen vendor's submittal -> Delivery Risk -> Award Memo."""
+    """Level the bids, check the chosen vendor's submittal, check delivery, then write the award memo."""
     from .specialists.chain import run_chain
 
     _out(run_chain(path, provider=provider), json_out)
@@ -78,7 +79,7 @@ def holds(run_id: str, all_: bool = typer.Option(False, "--all", help="Include r
 @app.command()
 def resolve(run_id: str, hold_point_id: str, choice: str, by: str = typer.Option("human"),
             note: Optional[str] = typer.Option(None), json_out: bool = typer.Option(False, "--json")):
-    """Answer a hold point. Downstream results are recomputed (no new model calls) and the answer is logged."""
+    """Answer a hold point. The run is recalculated from saved results, with no new model calls, and the answer is logged."""
     from .specialists import resolve_hold
 
     _out(resolve_hold(run_id, hold_point_id, choice, by, note), json_out)
@@ -86,7 +87,7 @@ def resolve(run_id: str, hold_point_id: str, choice: str, by: str = typer.Option
 
 @app.command()
 def resume(run_id: str, json_out: bool = typer.Option(False, "--json")):
-    """Continue a crashed or rate-limited run without repeating completed model calls."""
+    """Pick up a run that crashed or hit a rate limit, without repeating calls that already finished."""
     from .config import runs_dir
 
     req = json.loads((runs_dir() / run_id / "request.json").read_text(encoding="utf-8"))
@@ -158,7 +159,7 @@ def serve(mcp: bool = typer.Option(True, "--mcp/--no-mcp", help="Run the MCP ser
 
 @app.command()
 def desk(host: str = "127.0.0.1", port: int = 8765):
-    """Open The Desk: a review UI for findings, receipts and hold points."""
+    """Open the Desk, a local page for reviewing findings, receipts and hold points."""
     import uvicorn
 
     typer.echo(f"The Desk: http://{host}:{port}")

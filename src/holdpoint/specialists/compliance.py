@@ -114,7 +114,7 @@ def extract(req: ComplianceRequest, run: Run, llm: LLMClient, holds: Holds, prel
     for i, r in enumerate(reqs, start=1):
         r["id"] = f"R{i:02d}"
 
-    # BM25 over submittal chunks
+    # Find the submittal passages most likely to answer each requirement (BM25).
     chunks: list[tuple[str, int, str]] = []
     for d in subs:
         for pg in d.pages:
@@ -154,7 +154,7 @@ def extract(req: ComplianceRequest, run: Run, llm: LLMClient, holds: Holds, prel
             rec = check_receipts([j.receipt], docs, subs[0].id if subs else None) if j.receipt and j.receipt.quote else []
             judged[j.req_id] = {**j.model_dump(exclude={"receipt"}), "receipts": [x.model_dump() for x in rec]}
 
-    # skeptic: try to refute each 'complies'
+    # Skeptic pass: try to disprove each 'complies'.
     run.step("skeptic")
     sk: dict[str, dict] = {}
     for d in subs:
@@ -202,7 +202,7 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
         agree = None
         if j is None:
             status, selfc = "unclear", 0.3
-        # numbers: pint decides
+        # Numbers with units are compared by pint.
         if r.get("value") is not None and j and j.get("offered_value") is not None:
             st, why = compare(r.get("op") or "=", r["value"], r.get("unit", ""), j["offered_value"], j.get("offered_unit", ""), r.get("value_max"))
             vals.update(required=f"{r.get('op', '')} {r['value']:g} {r.get('unit', '')}".strip(),
@@ -212,12 +212,12 @@ def compute(state: dict, run: Run, resolutions: dict) -> Envelope:
                     vals["model_said"] = status
                 status = st
             agree = bool(sub_rec and sub_rec[0].verified and _fmtnum(j["offered_value"]) in numbers(sub_rec[0].quote))
-        # standards: must literally appear in the submittal
+        # A cited standard has to appear word for word in the submittal.
         missing_std = [s for s in r.get("standards", []) if compact(s) and compact(s) not in sub_compact]
         if missing_std and status == "complies":
             status = "missing"
             vals["missing_standards"] = missing_std
-        # absence check for 'missing'
+        # Before calling something missing, search the whole submittal for it.
         absent_ok = False
         if status == "missing" and not missing_std:
             hits = [(d.id, pg.n, s) for d in subs for pg in d.pages for s in sentences(pg.text)

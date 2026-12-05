@@ -1,14 +1,14 @@
 # HOLDPOINT
 
-**Specialist agents for construction procurement that know when to stop.**
-Every answer has a receipt. Every doubt has a hold point.
+Three AI specialists for construction procurement. Every answer comes with the exact quote it was based on, and when
+a specialist isn't sure, it stops and asks a person instead of guessing.
 
 Kaya AI Grand Challenge, Track 03: Vertical Agents (Amber sub-agents). Team: Ananya Dutpal, Dheeraj Kurapati (Students).
 
 ---
 
-A bid leveling sheet is only as good as the fine print someone actually read. We built three specialists an
-estimator would hand work to, plus a chain that runs them in order:
+A bid leveling sheet is only as good as the fine print someone actually read. HOLDPOINT is three specialists
+an estimator would hand work to, plus a chain that runs them in order:
 
 | Specialist | Takes | Gives back |
 |---|---|---|
@@ -30,7 +30,8 @@ cp .env.example .env        # then paste your key into GEMINI_API_KEY (or set up
 uv run holdpoint desk       # opens The Desk at http://127.0.0.1:8765
 ```
 
-Then type `samples/project_alpha` into the path box and press **Run chain** (or **Level bids** for the bids only).
+Then press **Run chain** in the top bar. The folder box is already filled in with `samples/project_alpha`, so just press
+**Start**. To level a folder of your own bids, use **Add folder** or drag the folder onto the page.
 
 Command line, same thing:
 
@@ -43,7 +44,7 @@ uv run holdpoint holds <run_id>                       # what needs a human
 uv run holdpoint resolve <run_id> HP-xxxx "<choice>"  # answer one; results recompute, no model call
 uv run holdpoint resume <run_id>                      # continue a run that hit a rate limit or crashed
 uv run holdpoint verify <run_id>                      # re-check every receipt against the source text
-uv run holdpoint selftest                             # plant traps, score ourselves, write docs/SCORECARD.md
+uv run holdpoint selftest                             # plant traps, score the results, write docs/SCORECARD.md
 ```
 
 The specialist commands take `--json` to print the envelope instead of the report.
@@ -80,8 +81,8 @@ The server reads the provider and key from `.env` in the repo folder, so the key
 ## One data format
 
 Every specialist takes a pydantic v2 request and returns the same **Envelope**: `findings` (each with `receipts`,
-`confidence`, `confidence_parts`, and a `hold_point_id` if it's held), `hold_points`, `skipped` (what we could not
-read, said plainly), `result` (specialist-specific), `outputs` (files written), `upstream` (runs this one built on)
+`confidence`, `confidence_parts`, and a `hold_point_id` if it's held), `hold_points`, `skipped` (anything that couldn't
+be read), `result` (specialist-specific), `outputs` (files written), `upstream` (runs this one built on)
 and `metrics`. JSON Schemas are in [`schemas/`](schemas/) (`uv run holdpoint schemas` regenerates them).
 
 A **Receipt** is `{doc_id, page_or_row, quote, verified, match_score}`. `page_or_row` is a page number for documents
@@ -94,7 +95,7 @@ None of this depends on which model you use.
 1. **Receipts are checked by Python, not by the model.** Each quote is normalised (Unicode, quotes, dashes,
    hyphenated line breaks) and searched for on the cited page. An exact match scores 100. Fuzzy matching is
    allowed only for quotes of 20+ characters at ≥ 92, and only if **every number in the quote** appears in the
-   matched text, so "65 kA" can't verify against "42 kA". If the quote is on a different page, we correct the page.
+   matched text, so "65 kA" can't verify against "42 kA". If the quote is on a different page, the page number is corrected.
 2. **Closed world.** An entity guard pulls standards, model numbers and organisation names out of every claim and
    checks them against the input text. Anything not found is replaced with `[unverified entity]` and held.
 3. **Arithmetic and units are Python.** Bids are re-added (base, tax and allowance combinations). Leveling adders
@@ -163,7 +164,7 @@ Per-run numbers are in each envelope's `metrics` and in [docs/SCORECARD.md](docs
 
 ## Scorecard
 
-`uv run holdpoint selftest` attacks our own sample. It runs the specialists on the clean files (the controls), scores
+`uv run holdpoint selftest` tests HOLDPOINT against our own sample. It runs the specialists on the clean files (the controls), scores
 them against the issues we wrote into the sample on purpose (`samples/project_alpha/GROUND_TRUTH.json`), then plants
 traps in the ingested text and re-runs:
 

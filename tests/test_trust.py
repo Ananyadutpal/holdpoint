@@ -1,4 +1,5 @@
-"""Deterministic trust layer: verifier, entity guard, text normalisation, confidence. No API calls."""
+"""Tests for the checks around the model: receipt verifier, entity guard, text normalisation and the
+confidence score. No API calls."""
 from holdpoint.confidence import score
 from holdpoint.entities import EntityGuard
 from holdpoint.models import Document, Page, Receipt, Table

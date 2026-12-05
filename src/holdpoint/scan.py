@@ -1,5 +1,5 @@
-"""Deterministic pattern scans. They don't decide anything; they make sure the fine print
-is put in front of the model, and they catch what the model walked past."""
+"""Regex scans for exclusions and conditions. They don't decide anything. They make sure the fine print
+reaches the model, and they flag sentences the model skipped."""
 from __future__ import annotations
 
 import re
